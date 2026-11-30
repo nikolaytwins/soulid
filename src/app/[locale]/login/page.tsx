@@ -41,8 +41,7 @@ function LoginForm() {
     window.location.href = toAdmin ? `/${locale}/admin` : next;
   }
 
-  const field =
-    "w-full border border-[rgba(26,26,26,.15)] bg-[rgba(255,255,255,.55)] px-4 py-3 text-sm text-[#1A1A1A]";
+  const field = "v3-field";
 
   return (
     <V3AuthCard>

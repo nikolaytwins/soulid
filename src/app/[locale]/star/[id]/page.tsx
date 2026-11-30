@@ -31,6 +31,7 @@ export default async function StarPage({
     ancestral: t("ancestral"),
     fatal: t("fatal"),
     apex: t("apex", { arcana }),
+    birthMonth: t("birthMonth"),
     inner: t("inner", { arcana })
   };
   const unlockedSet = new Set(model.unlocked);

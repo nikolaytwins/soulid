@@ -60,7 +60,7 @@ export default async function AdminContent({
   };
 
   const pointLabel =
-    point === "leftBase" || point === "rightBase"
+    point === "leftBase" || point === "rightBase" || (sphere === "spirituality" && point === "apex")
       ? demoPointLabel(sphere, point, uiLocale)
       : t(POINT_KEYS[point as keyof typeof POINT_KEYS], { arcana });
 
@@ -94,7 +94,7 @@ export default async function AdminContent({
             href={href({ point: id })}
             className={`rounded-none px-3.5 py-1.5 text-sm no-underline ${point === id ? "admin-pill-on" : "admin-pill-off"}`}
           >
-            {id === "leftBase" || id === "rightBase"
+            {id === "leftBase" || id === "rightBase" || (sphere === "spirituality" && id === "apex")
               ? demoPointLabel(sphere, id, uiLocale)
               : t(POINT_KEYS[id as keyof typeof POINT_KEYS], { arcana })}
           </Link>

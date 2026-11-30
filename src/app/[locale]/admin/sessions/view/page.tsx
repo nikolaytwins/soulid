@@ -37,6 +37,7 @@ export default async function AdminSessionViewPage({
       ancestral: tPoints("ancestral"),
       fatal: tPoints("fatal"),
       apex: tPoints("apex", { arcana }),
+      birthMonth: tPoints("birthMonth"),
       inner: tPoints("inner", { arcana }),
       soul: tPoints("soul")
     }

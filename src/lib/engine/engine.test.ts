@@ -46,12 +46,12 @@ describe("calculateStar — book example 05.03.1992", () => {
     expect(star.core.soulMission.value).toBe(8);
   });
 
-  it("computes bridges as ancestral programs", () => {
+  it("computes bridges as ancestral programs except the bottom fatal error", () => {
     expect(star.bridges.p12.value).toBe(8);
     expect(star.bridges.p23.value).toBe(6);
     expect(star.bridges.p34.value).toBe(5);
     expect(star.bridges.p45.value).toBe(15);
-    expect(star.bridges.p45.kind).toBe("ancestral_program");
+    expect(star.bridges.p45.kind).toBe("fatal_error");
     expect(star.bridges.p51.value).toBe(9);
     expect(star.bridges.p12.kind).toBe("ancestral_program");
   });
@@ -89,11 +89,20 @@ describe("calculateStar — book example 05.03.1992", () => {
     expect(star.bridges.p45.spheres).toEqual(["relationships", "health"]);
   });
 
-  it("marks left base fatal and right base ancestral in every sphere; inners stay ordinary", () => {
-    for (const id of SPHERE_IDS) {
-      expect(sphereSlotKind(id, "leftBase")).toBe("fatal_error");
+  it("marks only the bottom inner vertex (p45) as fatal error; inners stay ordinary", () => {
+    expect(sphereSlotKind("health", "leftBase")).toBe("fatal_error");
+    expect(sphereSlotKind("relationships", "rightBase")).toBe("fatal_error");
+    expect(sphereSlotKind("health", "rightBase")).toBe("ancestral_program");
+    expect(sphereSlotKind("relationships", "leftBase")).toBe("ancestral_program");
+    for (const id of ["personality", "spirituality", "money"] as const) {
+      expect(sphereSlotKind(id, "leftBase")).toBe("ancestral_program");
       expect(sphereSlotKind(id, "rightBase")).toBe("ancestral_program");
-      expect(sphereSlotKind(id, "apex")).toBe("apex");
+    }
+    expect(sphereSlotKind("spirituality", "apex")).toBe("birth_month");
+    expect(star.core.spirituality.kind).toBe("birth_month");
+    expect(star.spheres.spirituality.apex.kind).toBe("birth_month");
+    for (const id of SPHERE_IDS) {
+      if (id !== "spirituality") expect(sphereSlotKind(id, "apex")).toBe("apex");
       expect(sphereSlotKind(id, "innerLeft")).toBe("past_life");
       expect(sphereSlotKind(id, "innerRight")).toBe("past_life");
       expect(sphereSlotKind(id, "innerBottom")).toBe("past_life");

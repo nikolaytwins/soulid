@@ -39,7 +39,7 @@ function ResetForm() {
       <h1 className="font-[Forum,serif] text-4xl font-medium">{t("resetTitle")}</h1>
       <form onSubmit={onSubmit} className="flex flex-col gap-3">
         <input
-          className="border border-[rgba(26,26,26,.15)] bg-[rgba(255,255,255,.55)] px-4 py-3"
+          className="v3-field"
           type="password"
           minLength={6}
           required

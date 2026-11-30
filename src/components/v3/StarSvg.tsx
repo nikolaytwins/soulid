@@ -77,8 +77,6 @@ export function V2StarSvg(props: Props) {
 
   const outerValues = ZONE_TO_SPHERE.map((s) => props.star.core[s].value);
   const innerValues = (["p23", "p34", "p45", "p51", "p12"] as const).map((b) => props.star.bridges[b].value);
-  // Outer bridges are ancestral; fatal error lives on each triangle's inner bottom.
-  const innerKindFatal = [false, false, false, false, false];
 
   const hidden = (x: number, y: number, val: number, size: number, key: string) =>
     blur
@@ -123,11 +121,6 @@ export function V2StarSvg(props: Props) {
         "filter",
         { key: "b", id: id + "b", x: "-50%", y: "-50%", width: "200%", height: "200%" },
         h("feGaussianBlur", { stdDeviation: 1.6 })
-      ),
-      h(
-        "filter",
-        { key: "s", id: id + "s", x: "-20%", y: "-20%", width: "140%", height: "140%" },
-        h("feDropShadow", { dx: 0, dy: 0.6, stdDeviation: 0.9, floodColor: "#7A5A2A", floodOpacity: 0.25 })
       )
     )
   );
@@ -249,7 +242,6 @@ export function V2StarSvg(props: Props) {
       stroke: G,
       strokeWidth: 1.1,
       strokeLinejoin: "round",
-      filter: `url(#${id}s)`,
       ...NP
     })
   );
@@ -294,9 +286,8 @@ export function V2StarSvg(props: Props) {
     const bridge = (["p23", "p34", "p45", "p51", "p12"] as const)[j];
     const spheres = props.star.bridges[bridge].spheres;
     const inA = props.activeSphere ? spheres.includes(props.activeSphere) : false;
-    const open = spheres.some((s) => unlocked.has(s));
     const hl = props.hoverPt === j || props.selectedPt === j;
-    const fatal = innerKindFatal[j];
+    const fatal = j === 2;
     const r = hl ? 3.2 : inA ? 2.8 : 2.2;
     const fill = hl ? R : G;
     const common = { fill, stroke: hl ? "#FFFFFF" : "none", strokeWidth: 0.8, ...NP };
@@ -308,23 +299,21 @@ export function V2StarSvg(props: Props) {
     const q = polar(INNER_ANGLES[j], 51);
     const sz = 11 * (mobile ? 1.1 : 1);
     el.push(
-      open
-        ? h(
-            "text",
-            {
-              key: K(),
-              x: q[0],
-              y: q[1],
-              textAnchor: "middle",
-              dominantBaseline: "central",
-              fontSize: sz,
-              fill: R,
-              fontFamily: F,
-              ...NP
-            },
-            innerValues[j]
-          )
-        : hidden(q[0], q[1], innerValues[j], sz, K())
+      h(
+        "text",
+        {
+          key: K(),
+          x: q[0],
+          y: q[1],
+          textAnchor: "middle",
+          dominantBaseline: "central",
+          fontSize: sz,
+          fill: R,
+          fontFamily: F,
+          ...NP
+        },
+        innerValues[j]
+      )
     );
     el.push(
       h("circle", {

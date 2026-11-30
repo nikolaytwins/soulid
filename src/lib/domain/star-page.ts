@@ -243,14 +243,15 @@ export async function loadSphereArcs(
   star: StarResult,
   sphere: SphereId,
   locale: string,
-  labels: { ancestral: string; fatal: string; apex: string; inner: string },
+  labels: { ancestral: string; fatal: string; apex: string; inner: string; birthMonth: string },
   fullyUnlocked: ReadonlySet<string>
 ): Promise<ArcReading[]> {
   const t = star.spheres[sphere];
   const baseRole = (point: "leftBase" | "rightBase") =>
     sphereSlotKind(sphere, point) === "fatal_error" ? labels.fatal : labels.ancestral;
+  const apexRole = sphereSlotKind(sphere, "apex") === "birth_month" ? labels.birthMonth : labels.apex;
   const items: { point: string; value: number; role: string; kind: string }[] = [
-    { point: "apex", value: t.apex.value, role: labels.apex, kind: "apex" },
+    { point: "apex", value: t.apex.value, role: apexRole, kind: sphereSlotKind(sphere, "apex") },
     {
       point: "leftBase",
       value: t.leftBase.value,

@@ -343,7 +343,7 @@ export function V3Cabinet({
   });
 
   return (
-    <div className="relative mx-auto flex max-w-[1360px] flex-col gap-4 overflow-x-clip px-[clamp(16px,3vw,40px)] pb-24 pt-1">
+    <div className="relative mx-auto flex max-w-[1360px] flex-col gap-4 overflow-x-hidden px-[clamp(16px,3vw,40px)] pt-1 pb-[max(6rem,env(safe-area-inset-bottom))]">
       <div className="flex flex-wrap items-end justify-between gap-4 px-1 pt-2">
         <div className="flex min-w-0 flex-col gap-2.5">
           <span suppressHydrationWarning className="text-xs font-bold tracking-[0.16em] text-[#6B6461]">
@@ -400,7 +400,7 @@ export function V3Cabinet({
 
       {cur ? (
         <div className="flex flex-row-reverse flex-wrap items-stretch gap-4">
-          <div className="relative flex min-w-0 flex-[1.3_1_520px] flex-col gap-3 overflow-hidden rounded-none bg-white p-[clamp(20px,3vw,36px)]">
+          <div className="relative flex min-w-0 flex-[1.3_1_520px] flex-col gap-3 overflow-x-clip overflow-y-visible rounded-none bg-white p-[clamp(16px,3vw,36px)]">
             <div
               className="pointer-events-none absolute inset-0"
               style={{
@@ -581,7 +581,7 @@ export function V3Cabinet({
       </section>
 
       {toast ? (
-        <div className="fixed bottom-7 left-1/2 z-[60] -translate-x-1/2 rounded-none bg-[#E12020] px-5 py-3.5 text-sm font-semibold text-white shadow-[0_12px_30px_rgba(43,26,51,.25)]">
+        <div className="fixed bottom-[max(1.75rem,env(safe-area-inset-bottom))] left-1/2 z-[60] max-w-[calc(100vw-24px)] -translate-x-1/2 rounded-none bg-[#E12020] px-5 py-3.5 text-sm font-semibold text-white shadow-[0_12px_30px_rgba(43,26,51,.25)]">
           {toast}
         </div>
       ) : null}
@@ -589,13 +589,15 @@ export function V3Cabinet({
       {sheet ? (
         <div
           onClick={close}
-          className="fixed inset-0 z-[80] flex items-center justify-center bg-[rgba(43,26,51,.4)] p-4 backdrop-blur-[4px]"
+          className="v3-overlay"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="flex max-h-[90vh] w-full max-w-[500px] flex-col gap-[18px] overflow-y-auto rounded-[32px] bg-white p-8 shadow-[0_30px_80px_rgba(43,26,51,.25)]"
+            className="v3-sheet"
+            data-armed="1"
             style={{ color: V3_INK }}
           >
+            <div className="mx-auto h-1 w-10 shrink-0 rounded-sm bg-[rgba(26,26,26,.2)] min-[900px]:hidden" />
             <div className="flex items-center justify-between gap-3">
               <span className="font-[Forum,serif] text-[28px] font-medium leading-none">
                 {sheet === "create"

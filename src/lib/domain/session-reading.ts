@@ -56,7 +56,7 @@ export async function loadSessionReading(params: {
   dob: string;
   locale: string;
   name?: string;
-  labels: { ancestral: string; fatal: string; apex: string; inner: string; soul: string };
+  labels: { ancestral: string; fatal: string; apex: string; inner: string; birthMonth: string; soul: string };
 }): Promise<SessionReadingModel | null> {
   const parsed = parseSessionDob(params.dob);
   if (!parsed) return null;

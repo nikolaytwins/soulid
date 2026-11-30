@@ -10,6 +10,7 @@ import { samplePlain, sampleStructured } from "@/lib/domain/sample-readings";
 
 const KIND_LABEL: Record<PointKind, { ru: string; en: string; ar: string }> = {
   apex: { ru: "Основной аркан сферы", en: "Primary arcana of the sphere", ar: "أركان المجال الأساسي" },
+  birth_month: { ru: "Месяц рождения", en: "Month of birth", ar: "شهر الميلاد" },
   ancestral_program: { ru: "Родовая программа", en: "Ancestral program", ar: "برنامج الأسلاف" },
   fatal_error: { ru: "Роковая ошибка", en: "Fatal error", ar: "الخطأ القدري" },
   past_life: { ru: "Аркан сферы", en: "Sphere arcana", ar: "أركان المجال" },

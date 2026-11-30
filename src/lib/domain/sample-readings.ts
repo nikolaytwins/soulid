@@ -200,6 +200,11 @@ const POINT: Record<string, L> = {
     en: "This is the sphere's keynote; the other faces are read from it.",
     ar: "هذا هو النغم الأساس للمجال، ومنه تُقرأ بقية الأوجه."
   },
+  birth_month: {
+    ru: "Верхняя точка звезды: здесь читается месяц рождения, а не общий тон сферы.",
+    en: "The top point of the star: this is the birth-month reading, not the sphere's general keynote.",
+    ar: "الرأس العلوي للنجمة: هنا تُقرأ شهر الميلاد، لا النغم العام للمجال."
+  },
   ancestral_program: {
     ru: "Тема приходит как семейный сценарий: её не выбирали, но её можно вести иначе.",
     en: "The theme arrives as a family script: unchosen, yet it can be led differently.",

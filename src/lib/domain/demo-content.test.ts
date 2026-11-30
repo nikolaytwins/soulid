@@ -6,6 +6,7 @@ const ROLE = {
   ancestral_program: { ru: "Родовая программа", en: "Ancestral program", ar: "برنامج الأسلاف" },
   fatal_error: { ru: "Роковая ошибка", en: "Fatal error", ar: "الخطأ القدري" },
   apex: { ru: "Основной аркан сферы", en: "Primary arcana of the sphere", ar: "أركان المجال الأساسي" },
+  birth_month: { ru: "Месяц рождения", en: "Month of birth", ar: "شهر الميلاد" },
   past_life: { ru: "Аркан сферы", en: "Sphere arcana", ar: "أركان المجال" },
   soul_mission: { ru: "Миссия души", en: "Soul mission", ar: "مهمة الروح" }
 } as const;
@@ -39,27 +40,36 @@ describe("demo placeholders follow the actual point type", () => {
     expect(JSON.parse(money.body).blocks).toHaveLength(4);
   });
 
-  it("marks left base fatal and right base ancestral in every sphere; bottom inner stays ordinary", () => {
-    for (const sphere of SPHERE_IDS) {
-      expect(demoPointKind(sphere, "leftBase")).toBe("fatal_error");
+  it("marks only p45 bases as fatal error; other bases ancestral; bottom inner ordinary", () => {
+    expect(demoPointKind("health", "leftBase")).toBe("fatal_error");
+    expect(demoPointKind("relationships", "rightBase")).toBe("fatal_error");
+    expect(demoPointKind("health", "rightBase")).toBe("ancestral_program");
+    expect(demoPointKind("relationships", "leftBase")).toBe("ancestral_program");
+    for (const sphere of ["personality", "spirituality", "money"] as const) {
+      expect(demoPointKind(sphere, "leftBase")).toBe("ancestral_program");
       expect(demoPointKind(sphere, "rightBase")).toBe("ancestral_program");
+    }
+    expect(demoPointKind("spirituality", "apex")).toBe("birth_month");
+    expect(demoPointKind("personality", "apex")).toBe("apex");
+    for (const sphere of SPHERE_IDS) {
       expect(demoPointKind(sphere, "innerBottom")).toBe("past_life");
     }
 
     for (const locale of ["ru", "en", "ar"] as const) {
-      for (const sphere of SPHERE_IDS) {
-        expect(demoPointLabel(sphere, "leftBase", locale)).toBe(ROLE.fatal_error[locale]);
-        expect(demoPointLabel(sphere, "rightBase", locale)).toBe(ROLE.ancestral_program[locale]);
-        expect(demoPointLabel(sphere, "innerBottom", locale)).toBe(ROLE.past_life[locale]);
+      expect(demoPointLabel("health", "leftBase", locale)).toBe(ROLE.fatal_error[locale]);
+      expect(demoPointLabel("relationships", "rightBase", locale)).toBe(ROLE.fatal_error[locale]);
+      expect(demoPointLabel("personality", "leftBase", locale)).toBe(ROLE.ancestral_program[locale]);
+      expect(demoPointLabel("personality", "rightBase", locale)).toBe(ROLE.ancestral_program[locale]);
+      expect(demoPointLabel("spirituality", "apex", locale)).toBe(ROLE.birth_month[locale]);
+      expect(demoPointLabel("money", "apex", locale)).toBe(ROLE.apex[locale]);
 
-        const left = buildDemoInterpretation({ sphere, point: "leftBase", value: 9, locale });
-        expect(left.body).toContain(ROLE.fatal_error[locale]);
-        expect(left.body).not.toContain(ROLE.ancestral_program[locale]);
+      const fatal = buildDemoInterpretation({ sphere: "health", point: "leftBase", value: 9, locale });
+      expect(fatal.body).toContain(ROLE.fatal_error[locale]);
+      expect(fatal.body).not.toContain(ROLE.ancestral_program[locale]);
 
-        const right = buildDemoInterpretation({ sphere, point: "rightBase", value: 9, locale });
-        expect(right.body).toContain(ROLE.ancestral_program[locale]);
-        expect(right.body).not.toContain(ROLE.fatal_error[locale]);
-      }
+      const ancestral = buildDemoInterpretation({ sphere: "personality", point: "leftBase", value: 9, locale });
+      expect(ancestral.body).toContain(ROLE.ancestral_program[locale]);
+      expect(ancestral.body).not.toContain(ROLE.fatal_error[locale]);
     }
   });
 });

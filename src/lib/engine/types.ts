@@ -23,7 +23,13 @@ export const SPHERE_POINT_IDS = [
 ] as const;
 export type SpherePointId = (typeof SPHERE_POINT_IDS)[number];
 
-export type PointKind = "apex" | "ancestral_program" | "fatal_error" | "past_life" | "soul_mission";
+export type PointKind =
+  | "apex"
+  | "birth_month"
+  | "ancestral_program"
+  | "fatal_error"
+  | "past_life"
+  | "soul_mission";
 
 export interface BirthDate {
   year: number;
@@ -106,21 +112,25 @@ export const SPHERE_META: Record<
 
 /**
  * Outer bridges between spheres are shared edge numbers.
- * Role inside a sphere triangle: left base = fatal error, right base = ancestral program
- * (in every sphere). Inner points stay ordinary sphere arcana.
+ * The bottom inner-pentagon vertex (p45, zone 2) is the star's fatal error;
+ * the other four bridges are ancestral programs. Inner points stay ordinary.
  */
 export const BRIDGE_KIND: Record<BridgeId, Extract<PointKind, "ancestral_program" | "fatal_error">> = {
   p12: "ancestral_program",
   p23: "ancestral_program",
   p34: "ancestral_program",
-  p45: "ancestral_program",
+  p45: "fatal_error",
   p51: "ancestral_program"
 };
 
-export function sphereSlotKind(_sphere: SphereId, point: SpherePointId): PointKind {
+export function sphereSlotKind(sphere: SphereId, point: SpherePointId): PointKind {
+  if (point === "apex" && sphere === "spirituality") return "birth_month";
   if (point === "apex") return "apex";
   if (point === "innerLeft" || point === "innerRight" || point === "innerBottom") return "past_life";
-  if (point === "leftBase") return "fatal_error";
+  if (point === "leftBase" || point === "rightBase") {
+    const [leftId, rightId] = SPHERE_META[sphere].neighbors;
+    return BRIDGE_KIND[point === "leftBase" ? leftId : rightId];
+  }
   return "ancestral_program";
 }
 

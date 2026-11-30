@@ -18,8 +18,7 @@ function RegisterForm() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
-  const field =
-    "w-full border border-[rgba(26,26,26,.15)] bg-[rgba(255,255,255,.55)] px-4 py-3 text-sm text-[#1A1A1A]";
+  const field = "v3-field";
 
   function onSubmit(e: React.FormEvent) {
     e.preventDefault();

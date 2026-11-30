@@ -19,7 +19,7 @@ export function V3Header({
   if (pathname.startsWith("/star/")) return null;
 
   return (
-    <div className="mx-auto flex max-w-[1320px] items-center gap-3 px-[clamp(20px,3vw,48px)] py-6 sm:gap-4">
+    <div className="mx-auto flex max-w-[1320px] items-center gap-2 px-[clamp(12px,3vw,48px)] pb-3 pt-[max(12px,env(safe-area-inset-top))] sm:gap-4 sm:pb-6 sm:pt-[max(24px,env(safe-area-inset-top))]">
       <Link href="/" className="flex min-w-0 flex-1 items-center no-underline">
         <V3Logo />
       </Link>

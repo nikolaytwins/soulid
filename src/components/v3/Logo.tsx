@@ -6,7 +6,7 @@ import { V3_FONT_DISPLAY, V3_GOLD, V3_INK, V3_RED } from "@/lib/v3";
 export function V3Logo({ size = 24 }: { size?: number }) {
   const t = useTranslations();
   return (
-    <span className="flex min-w-0 items-center gap-3">
+    <span className="flex min-w-0 items-center gap-2 sm:gap-3">
       <svg
         width={size + 6}
         height={size + 6}
@@ -28,7 +28,7 @@ export function V3Logo({ size = 24 }: { size?: number }) {
         <circle cx={0} cy={-100} r={11} fill={V3_RED} />
       </svg>
       <span
-        className="whitespace-nowrap text-[20px] uppercase tracking-[0.14em] sm:text-[24px]"
+        className="truncate whitespace-nowrap text-[16px] uppercase tracking-[0.14em] sm:text-[24px]"
         style={{ color: V3_INK, fontFamily: V3_FONT_DISPLAY }}
       >
         {t("brand")}

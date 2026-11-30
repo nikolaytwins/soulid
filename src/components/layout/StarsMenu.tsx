@@ -16,11 +16,11 @@ export function StarsMenu({ stars }: { stars: NavStar[] }) {
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    function onDoc(e: MouseEvent) {
+    function onDoc(e: PointerEvent) {
       if (!ref.current?.contains(e.target as Node)) setOpen(false);
     }
-    document.addEventListener("mousedown", onDoc);
-    return () => document.removeEventListener("mousedown", onDoc);
+    document.addEventListener("pointerdown", onDoc);
+    return () => document.removeEventListener("pointerdown", onDoc);
   }, []);
 
   return (
@@ -30,10 +30,14 @@ export function StarsMenu({ stars }: { stars: NavStar[] }) {
         aria-expanded={open}
         aria-haspopup="menu"
         onClick={() => setOpen((v) => !v)}
-        className="flex h-9 shrink-0 items-center gap-1 whitespace-nowrap border border-[rgba(26,26,26,0.15)] bg-[rgba(255,255,255,.55)] px-2.5 text-xs font-semibold md:h-11 md:gap-1.5 md:px-4 md:text-sm"
+        className="flex h-10 shrink-0 items-center gap-1 whitespace-nowrap border border-[rgba(26,26,26,0.15)] bg-[rgba(255,255,255,.55)] px-2.5 text-xs font-semibold sm:h-11 sm:gap-1.5 sm:px-4 sm:text-sm"
         style={{ color: V3_INK }}
       >
-        {t("myStars")}
+        <span className="hidden min-[640px]:inline">{t("myStars")}</span>
+        <span className="min-[640px]:hidden" aria-hidden>
+          ★
+        </span>
+        <span className="sr-only min-[640px]:hidden">{t("myStars")}</span>
         <svg width="10" height="6" viewBox="0 0 10 6" aria-hidden className={open ? "rotate-180" : undefined}>
           <path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
         </svg>
@@ -41,7 +45,7 @@ export function StarsMenu({ stars }: { stars: NavStar[] }) {
       {open ? (
         <div
           role="menu"
-          className="absolute end-0 z-30 mt-2 w-[260px] bg-white p-2 shadow-[0_20px_50px_rgba(26,26,26,.12)]"
+          className="absolute end-0 z-30 mt-2 w-[min(260px,calc(100vw-16px))] bg-white p-2 shadow-[0_20px_50px_rgba(26,26,26,.12)]"
         >
           {stars.length ? (
             <div className="mb-1.5 max-h-[240px] overflow-y-auto">

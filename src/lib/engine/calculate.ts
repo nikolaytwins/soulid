@@ -66,7 +66,7 @@ function debugFrom(p: StarPoint, label: string, formula: string): DebugStep {
  *   K = H+A = p51
  *   J = H+F = p45
  *   L = A+B+C+F+H = soul mission
- *   In each sphere triangle: leftBase = fatal error, rightBase = ancestral
+ *   p45 (bottom inner vertex) = fatal error; other bridges = ancestral
  */
 export function calculateStar(date: BirthDate): StarResult;
 export function calculateStar(date: BirthDate, options: { debug: true; formula?: StarFormula }): StarResultDebug;
@@ -113,7 +113,7 @@ export function calculateStar(date: BirthDate, options?: { debug?: boolean; form
   };
 
   make("personality", "apex", ["personality"]);
-  make("spirituality", "apex", ["spirituality"]);
+  make("spirituality", "birth_month", ["spirituality"]);
   make("money", "apex", ["money"]);
   make("relationships", "apex", ["relationships"]);
   make("health", "apex", ["health"]);

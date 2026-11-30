@@ -5,7 +5,7 @@ import { V3_FAINT } from "@/lib/v3";
 export async function V3Footer() {
   const t = await getTranslations();
   return (
-    <footer className="mx-auto max-w-[1320px] px-[clamp(20px,3vw,48px)] py-10">
+    <footer className="mx-auto max-w-[1320px] px-[clamp(20px,3vw,48px)] py-10 pb-[max(2.5rem,env(safe-area-inset-bottom))]">
       <p className="max-w-3xl text-[11px] leading-relaxed" style={{ color: V3_FAINT }}>
         {t("legal.disclaimer")}
       </p>

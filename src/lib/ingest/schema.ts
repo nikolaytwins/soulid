@@ -107,9 +107,9 @@ export function ingestCatalogMeta() {
       contentType: "plain"
     },
     pointHints: {
-      apex: "Main arcana of the sphere",
-      leftBase: "Fatal error",
-      rightBase: "Ancestral program",
+      apex: "Main arcana of the sphere (spirituality apex = month of birth)",
+      leftBase: "Left pentagon vertex (fatal error only on health / p45)",
+      rightBase: "Right pentagon vertex (fatal error only on relationships / p45)",
       innerLeft: "Inner left",
       innerRight: "Inner right",
       innerBottom: "Inner bottom"

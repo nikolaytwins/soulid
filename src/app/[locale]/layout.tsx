@@ -11,7 +11,7 @@ import { claimGuestProfiles } from "@/lib/domain/claim-guest";
 import { listNavStars } from "@/lib/domain/nav-stars";
 import { V3Header } from "@/components/v3/Header";
 import { V3Footer } from "@/components/v3/Footer";
-import { V3_BOOK_BG, V3_FONT_BODY, V3_INK } from "@/lib/v3";
+import { V3_FONT_BODY, V3_INK } from "@/lib/v3";
 
 export function generateStaticParams() {
   return routing.locales.map((locale) => ({ locale }));
@@ -45,9 +45,8 @@ export default async function LocaleLayout({
         />
       </head>
       <body
-        className="v3-root min-h-screen max-w-full overflow-x-clip"
+        className="v3-root v3-paper min-h-dvh max-w-full overflow-x-hidden"
         style={{
-          background: `#F6F3F3 url(${V3_BOOK_BG}) center/cover fixed`,
           color: V3_INK,
           fontFamily: V3_FONT_BODY,
           fontWeight: 300

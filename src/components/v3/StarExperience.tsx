@@ -22,7 +22,6 @@ import { signIn } from "next-auth/react";
 import { LtrText } from "@/components/ui/LtrText";
 import {
   SPHERE_TINT,
-  V3_BOOK_BG,
   V3_BTN_RED,
   V3_CARD,
   V3_FONT_BODY,
@@ -85,20 +84,13 @@ export function V3StarExperience({
   const [pendingSku, setPendingSku] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
   const [hoverOk, setHoverOk] = useState(false);
-  const [width, setWidth] = useState(1440);
 
   useEffect(() => {
-    const mq = window.matchMedia("(hover: hover)");
+    const mq = window.matchMedia("(hover: hover) and (pointer: fine)");
     const apply = () => setHoverOk(mq.matches);
     apply();
     mq.addEventListener("change", apply);
-    const onR = () => setWidth(window.innerWidth);
-    onR();
-    window.addEventListener("resize", onR);
-    return () => {
-      mq.removeEventListener("change", apply);
-      window.removeEventListener("resize", onR);
-    };
+    return () => mq.removeEventListener("change", apply);
   }, []);
 
   useEffect(() => {
@@ -123,7 +115,6 @@ export function V3StarExperience({
     };
   }, [panel]);
 
-  const isMob = width < 900;
   const close = () => {
     setPanel(null);
     setWhy(false);
@@ -344,9 +335,9 @@ export function V3StarExperience({
       const ctx = active !== "soulMission" && ks.includes(active) ? active : ks.find((s) => unlocked.has(s));
       const pointKey =
         ctx && model.star.spheres[ctx].leftBase.id === BRIDGES[hoverTip.j] ? "leftBase" : "rightBase";
-      const fatal = ctx ? sphereSlotKind(ctx, pointKey) === "fatal_error" : false;
+      const fatal = ctx ? sphereSlotKind(ctx, pointKey) === "fatal_error" : hoverTip.j === 2;
       eyebrow = (fatal ? t("points.fatal") : t("points.ancestral")).toUpperCase();
-      value = open ? t("points.arcana", { arcana, value: model.star.bridges[BRIDGES[hoverTip.j]].value }) : t("points.hidden");
+      value = t("points.arcana", { arcana, value: model.star.bridges[BRIDGES[hoverTip.j]].value });
       hint =
         open && ctx
           ? t("points.clickRead", { name: model.spheres[ctx].name })
@@ -355,9 +346,15 @@ export function V3StarExperience({
       const sphere = ZONE_TO_SPHERE[hoverTip.zone];
       const copy = model.spheres[sphere];
       at = O[hoverTip.zone];
-      eyebrow = (copy.part || t("points.sphereEyebrow")).toUpperCase();
-      value = copy.name;
-      hint = copy.purpose.trim() || t("points.clickRead", { name: copy.name });
+      if (sphere === "spirituality") {
+        eyebrow = t("points.birthMonth").toUpperCase();
+        value = t("points.arcana", { arcana, value: model.star.core.spirituality.value });
+        hint = copy.name;
+      } else {
+        eyebrow = (copy.part || t("points.sphereEyebrow")).toUpperCase();
+        value = copy.name;
+        hint = copy.purpose.trim() || t("points.clickRead", { name: copy.name });
+      }
     } else if (hoverTip.kind === "inner") {
       const sphere = ZONE_TO_SPHERE[hoverTip.zone];
       const open = unlocked.has(sphere);
@@ -404,10 +401,9 @@ export function V3StarExperience({
     );
   }
 
-  const chipD = isMob ? 44 : 48;
   const chipBase: React.CSSProperties = {
-    width: chipD,
-    height: chipD,
+    width: 48,
+    height: 48,
     borderRadius: "50%",
     display: "flex",
     alignItems: "center",
@@ -462,7 +458,7 @@ export function V3StarExperience({
     <div className="star-ltr relative w-full max-w-[600px]" dir="ltr">
       <V2StarSvg
         star={model.star}
-        mobile={isMob}
+        mobile
         lockStyle="blur"
         activeSphere={viewingMission ? null : active}
         missionActive={viewingMission}
@@ -477,9 +473,15 @@ export function V3StarExperience({
         onSphere={onSphere}
         onPoint={onPoint}
         onMission={onMission}
-        onHoverPt={setHoverPt}
-        onHoverZone={setHoverZone}
-        onHoverTip={setHoverTip}
+        onHoverPt={(i) => {
+          if (hoverOk) setHoverPt(i);
+        }}
+        onHoverZone={(i) => {
+          if (hoverOk) setHoverZone(i);
+        }}
+        onHoverTip={(tip) => {
+          if (hoverOk) setHoverTip(tip);
+        }}
       />
       {numberTip()}
     </div>
@@ -487,8 +489,8 @@ export function V3StarExperience({
 
 
   return (
-    <div className="v3-root min-h-screen overflow-x-clip" style={{ background: `#F6F3F3 url(${V3_BOOK_BG}) center/cover fixed`, color: V3_INK, fontFamily: V3_FONT_BODY, fontWeight: 300 }}>
-      <div className="mx-auto flex max-w-[1360px] items-center gap-2 px-[clamp(16px,3vw,40px)] py-5 sm:gap-3">
+    <div className="v3-root min-h-dvh overflow-x-hidden" style={{ color: V3_INK, fontFamily: V3_FONT_BODY, fontWeight: 300 }}>
+      <div className="mx-auto flex max-w-[1360px] items-center gap-2 px-[clamp(12px,3vw,40px)] pb-3 pt-[max(12px,env(safe-area-inset-top))] sm:gap-3 sm:pb-5 sm:pt-[max(20px,env(safe-area-inset-top))]">
         <Link href={"/"} className="flex min-w-0 flex-1 items-center no-underline">
           <V3Logo />
         </Link>
@@ -506,7 +508,7 @@ export function V3StarExperience({
         <V3UserCluster locale={model.locale} user={user} stars={stars} />
       </div>
 
-      <div className="mx-auto flex max-w-[1360px] flex-col gap-4 px-[clamp(16px,3vw,40px)] pb-24 pt-1">
+      <div className="mx-auto flex max-w-[1360px] flex-col gap-4 px-[clamp(16px,3vw,40px)] pt-1 pb-[max(6rem,env(safe-area-inset-bottom))]">
         <div className="flex flex-row-reverse flex-wrap gap-4">
           <CornerFrame
             className="flex min-w-0 flex-[1.3_1_520px] flex-col gap-3 overflow-visible p-[clamp(24px,3vw,44px)]"
@@ -630,8 +632,8 @@ export function V3StarExperience({
             </span>
           </div>
           <div
-            className="sticky top-2.5 z-[5] flex gap-1 overflow-x-auto p-1.5 no-scrollbar"
-            style={{ background: "rgba(255,255,255,.78)", backdropFilter: "blur(12px)", borderTop: `1px solid ${V3_RED}` }}
+            className="sticky top-0 z-[5] flex gap-1 overflow-x-auto overscroll-x-contain p-1.5 no-scrollbar"
+            style={{ background: "rgba(255,255,255,.94)", borderTop: `1px solid ${V3_RED}` }}
           >
             {model.order.map((id) => {
               const tint = SPHERE_TINT[id];
@@ -696,7 +698,7 @@ export function V3StarExperience({
               </div>
               {activeOpen && !viewingMission ? (
                 <div className="relative flex justify-center py-1">
-                  <V2TriangleSvg width={isMob ? 150 : 190} sphere={active} star={model.star} onPoint={onPoint} />
+                  <V2TriangleSvg width={190} sphere={active} star={model.star} onPoint={onPoint} />
                 </div>
               ) : null}
               {activeOpen ? (
@@ -1017,8 +1019,8 @@ export function V3StarExperience({
 
       {mounted && panel
         ? createPortal(
-            <Overlay panel={panel} isMob={isMob} onClose={close}>
-              {isMob ? <div className="h-1 w-10 self-center rounded-sm bg-[rgba(26,26,26,.2)]" /> : null}
+            <Overlay key={panel.type} side={panel.type === "point"} onClose={close}>
+              <div className="mx-auto h-1 w-10 shrink-0 rounded-sm bg-[rgba(26,26,26,.2)] min-[900px]:hidden" />
               <div className="flex items-center justify-between gap-3">
                 <span className="text-xs font-bold tracking-[0.14em] text-[#6B6461]">
                   {panel.type === "point"
@@ -1086,7 +1088,7 @@ export function V3StarExperience({
                         value={payEmail}
                         onChange={(e) => setPayEmail(e.target.value)}
                         placeholder={t("offer.emailPlaceholder")}
-                        className="min-h-12 rounded-[14px] border border-[rgba(26,26,26,.10)] bg-[#F6F3F3] px-4 text-sm"
+                        className="v3-field rounded-none"
                       />
                       {needsPassword ? (
                         <>
@@ -1097,7 +1099,7 @@ export function V3StarExperience({
                             value={payPassword}
                             onChange={(e) => setPayPassword(e.target.value)}
                             placeholder={t("offer.passwordPlaceholder")}
-                            className="min-h-12 rounded-[14px] border border-[rgba(26,26,26,.10)] bg-[#F6F3F3] px-4 text-sm"
+                            className="v3-field rounded-none"
                           />
                           <Link
                             href="/forgot-password"
@@ -1119,20 +1121,12 @@ export function V3StarExperience({
                     <button
                       type="button"
                       disabled={busy}
-                      onPointerUp={(e) => {
-                        if (e.pointerType === "mouse" && e.button !== 0) return;
-                        e.preventDefault();
-                        e.stopPropagation();
+                      onClick={() => {
                         const sku = pendingSku || skuForSphere(panel.k) || model.prices[panel.k].sku;
                         if (!sku || busy) return;
                         void goCheckout(sku);
                       }}
-                      onClick={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                      }}
-                      className={`${V3_BTN_RED} relative z-10 min-h-[54px] touch-manipulation py-4 text-[15px] font-bold uppercase tracking-[0.1em] [-webkit-tap-highlight-color:transparent]`}
-                      style={{ touchAction: "manipulation" }}
+                      className={`${V3_BTN_RED} relative z-10 min-h-[54px] py-4 text-[15px] font-bold uppercase tracking-[0.1em]`}
                     >
                       {busy ? "…" : t("starPage.openSpherePrice", { price: model.prices[panel.k].formatted })}
                     </button>
@@ -1141,19 +1135,11 @@ export function V3StarExperience({
                     <button
                       type="button"
                       disabled={busy}
-                      onPointerUp={(e) => {
-                        if (e.pointerType === "mouse" && e.button !== 0) return;
-                        e.preventDefault();
-                        e.stopPropagation();
+                      onClick={() => {
                         if (!model.bundle?.sku || busy) return;
                         void goCheckout(model.bundle.sku);
                       }}
-                      onClick={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                      }}
-                      className="relative z-10 min-h-11 touch-manipulation bg-transparent p-2 text-sm text-[#6E6878] underline underline-offset-4"
-                      style={{ touchAction: "manipulation" }}
+                      className="relative z-10 min-h-11 bg-transparent p-2 text-sm text-[#6E6878] underline underline-offset-4"
                     >
                       {t("v2.unlockAllShort", { price: model.bundle.formatted })}
                     </button>
@@ -1284,67 +1270,29 @@ function LegendDot({
 }
 
 function Overlay({
-  panel,
-  isMob,
+  side,
   onClose,
   children
 }: {
-  panel: Panel;
-  isMob: boolean;
+  side?: boolean;
   onClose: () => void;
   children: React.ReactNode;
 }) {
   const closeReady = useRef(false);
+  const [armed, setArmed] = useState(false);
   useEffect(() => {
     closeReady.current = false;
+    setArmed(false);
     const t = window.setTimeout(() => {
       closeReady.current = true;
-    }, 700);
+      setArmed(true);
+    }, 400);
     return () => window.clearTimeout(t);
-  }, [panel]);
-  const isPointD = panel.type === "point" && !isMob;
-  const overlay: React.CSSProperties = {
-    position: "fixed",
-    inset: 0,
-    zIndex: 80,
-    background: "rgba(26,26,26,.4)",
-    backdropFilter: "blur(4px)",
-    display: "flex",
-    alignItems: isMob ? "flex-end" : isPointD ? "stretch" : "center",
-    justifyContent: isMob ? "center" : isPointD ? "flex-end" : "center",
-    touchAction: "none"
-  };
-  const sheetBase: React.CSSProperties = {
-    background: "#FFFFFF",
-    color: V3_INK,
-    display: "flex",
-    flexDirection: "column",
-    gap: 18,
-    boxSizing: "border-box",
-    overflowY: "auto",
-    overscrollBehavior: "contain",
-    boxShadow: "0 30px 80px rgba(26,26,26,.25)",
-    touchAction: "pan-y",
-    WebkitOverflowScrolling: "touch"
-  };
-  const sheet: React.CSSProperties = isMob
-    ? {
-        ...sheetBase,
-        width: "100%",
-        maxWidth: 520,
-        maxHeight: "88vh",
-        borderRadius: 0,
-        padding: "10px 20px max(28px, env(safe-area-inset-bottom))"
-      }
-    : isPointD
-      ? { ...sheetBase, width: 540, height: "calc(100vh - 24px)", margin: 12, borderRadius: 0, padding: "32px 40px 48px", gap: 22 }
-      : { ...sheetBase, width: 500, maxHeight: "88vh", borderRadius: 0, padding: 32 };
+  }, []);
   return (
     <div
-      style={overlay}
+      className={`v3-overlay${side ? " v3-overlay--side" : ""}`}
       onPointerDown={(e) => {
-        // Close on a real backdrop tap only. Ghost `click` from the gesture that
-        // opened the sheet must not dismiss it or steal the CTA press.
         if (!closeReady.current) return;
         if (e.target === e.currentTarget) onClose();
       }}
@@ -1352,7 +1300,8 @@ function Overlay({
       aria-modal="true"
     >
       <div
-        style={sheet}
+        className="v3-sheet"
+        data-armed={armed ? "1" : "0"}
         onPointerDown={(e) => e.stopPropagation()}
         onClick={(e) => e.stopPropagation()}
       >

@@ -29,7 +29,7 @@ export default function ForgotPage() {
       ) : (
         <form onSubmit={onSubmit} className="flex flex-col gap-3">
           <input
-            className="border border-[rgba(26,26,26,.15)] bg-[rgba(255,255,255,.55)] px-4 py-3"
+            className="v3-field"
             type="email"
             required
             placeholder={t("email")}

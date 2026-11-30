@@ -29,7 +29,7 @@ export function NewStarDialog({ open, onClose }: { open: boolean; onClose: () =>
       onClick={onClose}
     >
       <div
-        className="flex w-full max-w-[430px] flex-col gap-4 bg-[#F8F5F4] p-6 shadow-[0_30px_80px_rgba(60,40,20,.25)] min-[640px]:p-8"
+        className="flex w-full max-w-[430px] flex-col gap-4 bg-[#F8F5F4] p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-[0_30px_80px_rgba(60,40,20,.25)] min-[640px]:p-8"
         style={{ borderTop: "1px solid #E12020" }}
         onClick={(e) => e.stopPropagation()}
       >

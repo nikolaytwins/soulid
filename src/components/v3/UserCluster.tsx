@@ -35,9 +35,9 @@ export function V3UserCluster({
     .toUpperCase();
 
   return (
-    <div className="flex shrink-0 items-center gap-2">
+    <div className="flex min-w-0 shrink-0 items-center gap-1 sm:gap-2">
       <nav
-        className="flex items-center gap-0.5 p-1 text-[11px] font-semibold"
+        className="flex items-center gap-0.5 p-0.5 text-[11px] font-semibold sm:p-1"
         style={{ background: "rgba(255,255,255,.55)" }}
       >
         {LOCALES.map((l) => (
@@ -45,7 +45,7 @@ export function V3UserCluster({
             key={l.id}
             href={pathname}
             locale={l.id}
-            className="px-2 py-1 no-underline"
+            className="min-h-9 min-w-8 px-1.5 py-1.5 no-underline sm:min-h-0 sm:px-2 sm:py-1"
             style={{
               background: locale === l.id ? V3_INK : "transparent",
               color: locale === l.id ? "#FFFFFF" : V3_FAINT
@@ -69,7 +69,7 @@ export function V3UserCluster({
       ) : (
         <a
           href={`/${locale}/login?next=${encodeURIComponent(`/${locale}${pathname || ""}`)}`}
-          className={`${V3_BTN_RED} flex h-11 items-center px-4 text-sm font-semibold no-underline`}
+          className={`${V3_BTN_RED} flex h-10 items-center px-3 text-xs font-semibold no-underline sm:h-11 sm:px-4 sm:text-sm`}
         >
           {t("nav.login")}
         </a>
@@ -93,6 +93,7 @@ function V3Avatar({
 }) {
   const t = useTranslations("nav");
   const [open, setOpen] = useState(false);
+  const [hoverMenus, setHoverMenus] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -113,18 +114,34 @@ function V3Avatar({
     closeTimer.current = setTimeout(() => setOpen(false), 180);
   }
 
+  function goProfile() {
+    setOpen(false);
+    // Full URL with query — next-intl Link can drop search params.
+    window.location.assign(`/${locale}/account?sheet=profile`);
+  }
+
+  function goAccount() {
+    // «Аккаунт» opens the profile sheet (name, email, password).
+    goProfile();
+  }
+
   useEffect(() => {
-    function onDoc(e: MouseEvent) {
+    const mq = window.matchMedia("(hover: hover) and (pointer: fine)");
+    const apply = () => setHoverMenus(mq.matches);
+    apply();
+    mq.addEventListener("change", apply);
+    function onDoc(e: PointerEvent) {
       if (!ref.current?.contains(e.target as Node)) setOpen(false);
     }
     function onKey(e: KeyboardEvent) {
       if (e.key === "Escape") setOpen(false);
     }
-    document.addEventListener("mousedown", onDoc);
+    document.addEventListener("pointerdown", onDoc);
     document.addEventListener("keydown", onKey);
     return () => {
       clearClose();
-      document.removeEventListener("mousedown", onDoc);
+      mq.removeEventListener("change", apply);
+      document.removeEventListener("pointerdown", onDoc);
       document.removeEventListener("keydown", onKey);
     };
   }, []);
@@ -133,8 +150,8 @@ function V3Avatar({
     <div
       className="relative"
       ref={ref}
-      onMouseEnter={openMenu}
-      onMouseLeave={scheduleClose}
+      onMouseEnter={hoverMenus ? openMenu : undefined}
+      onMouseLeave={hoverMenus ? scheduleClose : undefined}
     >
       <button
         type="button"
@@ -142,7 +159,7 @@ function V3Avatar({
         aria-expanded={open}
         aria-haspopup="menu"
         onClick={() => setOpen((v) => !v)}
-        className="flex h-11 w-11 items-center justify-center"
+        className="flex h-10 w-10 items-center justify-center sm:h-11 sm:w-11"
         style={{
           border: `1px solid ${V3_GOLD}`,
           background: "rgba(255,255,255,.55)",
@@ -158,10 +175,10 @@ function V3Avatar({
         <div
           role="menu"
           className="absolute end-0 z-[80] pt-1"
-          onMouseEnter={openMenu}
-          onMouseLeave={scheduleClose}
+          onMouseEnter={hoverMenus ? openMenu : undefined}
+          onMouseLeave={hoverMenus ? scheduleClose : undefined}
         >
-          <div className="w-[240px] bg-white p-2 shadow-[0_20px_50px_rgba(26,26,26,.12)]">
+          <div className="w-[min(240px,calc(100vw-24px))] bg-white p-2 shadow-[0_20px_50px_rgba(26,26,26,.12)]">
             <div className="border-b border-[rgba(26,26,26,.08)] px-3 py-2.5">
               <p className="m-0 truncate text-sm font-bold" style={{ color: V3_INK }}>
                 {name || t("account")}
@@ -177,36 +194,36 @@ function V3Avatar({
                 href="/admin"
                 role="menuitem"
                 onClick={() => setOpen(false)}
-                className="flex w-full items-center px-3 py-2.5 text-sm font-semibold no-underline hover:bg-[#F6F3F3]"
+                className="flex min-h-11 w-full items-center px-3 py-2.5 text-sm font-semibold no-underline hover:bg-[#F6F3F3]"
                 style={{ color: V3_GOLD }}
               >
                 {t("admin")}
               </Link>
             ) : null}
-            <Link
-              href="/account?sheet=profile"
+            <button
+              type="button"
               role="menuitem"
-              onClick={() => setOpen(false)}
-              className="flex w-full items-center px-3 py-2.5 text-sm font-semibold no-underline hover:bg-[#F6F3F3]"
-              style={{ color: V3_INK }}
+              onClick={goProfile}
+              className="flex min-h-11 w-full items-center px-3 py-2.5 text-left text-sm font-semibold hover:bg-[#F6F3F3]"
+              style={{ color: V3_INK, background: "transparent", border: "none", cursor: "pointer" }}
             >
               {t("profile")}
-            </Link>
-            <Link
-              href="/account"
+            </button>
+            <button
+              type="button"
               role="menuitem"
-              onClick={() => setOpen(false)}
-              className="flex w-full items-center px-3 py-2.5 text-sm no-underline hover:bg-[#F6F3F3]"
-              style={{ color: V3_INK }}
+              onClick={goAccount}
+              className="flex min-h-11 w-full items-center px-3 py-2.5 text-left text-sm hover:bg-[#F6F3F3]"
+              style={{ color: V3_INK, background: "transparent", border: "none", cursor: "pointer" }}
             >
               {t("account")}
-            </Link>
+            </button>
             <form action={signOutAction}>
               <input type="hidden" name="locale" value={locale} />
               <button
                 type="submit"
                 role="menuitem"
-                className="flex w-full items-center px-3 py-2.5 text-left text-sm hover:bg-[#F6F3F3]"
+                className="flex min-h-11 w-full items-center px-3 py-2.5 text-left text-sm hover:bg-[#F6F3F3]"
                 style={{ color: V3_FAINT, background: "transparent", border: "none", cursor: "pointer" }}
               >
                 {t("logout")}

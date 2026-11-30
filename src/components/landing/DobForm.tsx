@@ -56,10 +56,10 @@ export function DobForm({
   }
 
   const selectCls =
-    "border border-[rgba(26,26,26,0.15)] bg-[rgba(255,255,255,.55)] px-3 py-3 text-sm font-semibold text-[#1A1A1A] min-h-12";
+    "v3-field min-h-12 px-3 py-3 font-semibold";
 
   return (
-    <form onSubmit={onSubmit} className={compact ? "flex flex-col gap-3" : "flex w-full max-w-md flex-col gap-4"}>
+    <form onSubmit={onSubmit} className={compact ? "flex flex-col gap-3" : "flex w-full flex-col gap-4"}>
       <div className="grid grid-cols-3 gap-2">
         <label className="flex flex-col gap-1 text-xs text-[#6B6461]">
           {t("day")}
