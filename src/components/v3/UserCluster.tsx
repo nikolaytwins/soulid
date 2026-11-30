@@ -114,15 +114,10 @@ function V3Avatar({
     closeTimer.current = setTimeout(() => setOpen(false), 180);
   }
 
-  function goProfile() {
-    setOpen(false);
-    // Full URL with query — next-intl Link can drop search params.
-    window.location.assign(`/${locale}/account?sheet=profile`);
-  }
-
   function goAccount() {
-    // «Аккаунт» opens the profile sheet (name, email, password).
-    goProfile();
+    setOpen(false);
+    // Opens account with profile sheet (name, email, password).
+    window.location.assign(`/${locale}/account?sheet=profile`);
   }
 
   useEffect(() => {
@@ -203,17 +198,8 @@ function V3Avatar({
             <button
               type="button"
               role="menuitem"
-              onClick={goProfile}
-              className="flex min-h-11 w-full items-center px-3 py-2.5 text-left text-sm font-semibold hover:bg-[#F6F3F3]"
-              style={{ color: V3_INK, background: "transparent", border: "none", cursor: "pointer" }}
-            >
-              {t("profile")}
-            </button>
-            <button
-              type="button"
-              role="menuitem"
               onClick={goAccount}
-              className="flex min-h-11 w-full items-center px-3 py-2.5 text-left text-sm hover:bg-[#F6F3F3]"
+              className="flex min-h-11 w-full items-center px-3 py-2.5 text-left text-sm font-semibold hover:bg-[#F6F3F3]"
               style={{ color: V3_INK, background: "transparent", border: "none", cursor: "pointer" }}
             >
               {t("account")}
