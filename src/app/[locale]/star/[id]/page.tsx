@@ -1,11 +1,11 @@
 import { notFound } from "next/navigation";
 import { auth } from "@/lib/auth";
-import { loadStarPage, loadSphereArcs } from "@/lib/domain/star-page";
+import { loadAncestralArcs, loadFatalArcs, loadStarPage, loadSphereArcs } from "@/lib/domain/star-page";
 import { loadPatternReadings } from "@/lib/domain/patterns";
 import { SHOW_COMBINATIONS } from "@/lib/domain/features";
 import { V3StarExperience } from "@/components/v3/StarExperience";
-import { getInterpretation } from "@/lib/domain/content";
-import { SPHERE_IDS, type SphereId } from "@/lib/engine";
+import { getHoverIntro, getInterpretation } from "@/lib/domain/content";
+import { ANCESTRAL_CONTENT_SPHERE, FATAL_CONTENT_SPHERE, SPHERE_IDS, type SphereId } from "@/lib/engine";
 import { getTranslations } from "next-intl/server";
 import type { ArcReading } from "@/lib/domain/star-page";
 import { listNavStars } from "@/lib/domain/nav-stars";
@@ -32,13 +32,27 @@ export default async function StarPage({
     fatal: t("fatal"),
     apex: t("apex", { arcana }),
     birthMonth: t("birthMonth"),
-    inner: t("inner", { arcana })
+    inner: t("inner", { arcana }),
+    triangleLeft: t("triangleLeft"),
+    triangleRight: t("triangleRight")
   };
   const unlockedSet = new Set(model.unlocked);
   const readings = {} as Record<SphereId, ArcReading[]>;
   for (const sphere of SPHERE_IDS) {
     readings[sphere] = await loadSphereArcs(model.star, sphere, locale, labels, unlockedSet);
   }
+  const ancestralReadings = await loadAncestralArcs(
+    model.star,
+    locale,
+    { ancestral: t("ancestral") },
+    unlockedSet,
+    Object.fromEntries(SPHERE_IDS.map((id) => [id, model.spheres[id].name])) as Record<SphereId, string>
+  );
+  const fatalReadings = await loadFatalArcs(model.star, locale, { fatal: t("fatal") }, unlockedSet);
+  const [ancestralIntro, fatalIntro] = await Promise.all([
+    getHoverIntro(ANCESTRAL_CONTENT_SPHERE, locale),
+    getHoverIntro(FATAL_CONTENT_SPHERE, locale)
+  ]);
   const allOpen = model.unlocked.length >= 5;
   const missionContent = allOpen
     ? await getInterpretation({
@@ -67,6 +81,10 @@ export default async function StarPage({
     <V3StarExperience
       model={model}
       readings={readings}
+      ancestralReadings={ancestralReadings}
+      ancestralIntro={ancestralIntro}
+      fatalReadings={fatalReadings}
+      fatalIntro={fatalIntro}
       missionReading={missionReading}
       patterns={patterns}
       focusLatest={paid === "1"}

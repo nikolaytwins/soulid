@@ -21,7 +21,8 @@ export function InterpretationForm({
   edit,
   sphereName,
   arcanaWord,
-  pointLabel
+  pointLabel,
+  variant = "reading"
 }: {
   id: string;
   arcanaValue: number;
@@ -32,6 +33,7 @@ export function InterpretationForm({
   sphereName: string;
   arcanaWord: string;
   pointLabel: string;
+  variant?: "reading" | "intro";
 }) {
   const t = useTranslations("admin");
   const [pending, start] = useTransition();
@@ -85,12 +87,14 @@ export function InterpretationForm({
       <input type="hidden" name="contentType" value={contentType} />
 
       <div className="mb-4 flex items-center gap-3">
-        <span className="flex h-11 w-11 items-center justify-center rounded-none bg-[#B99353] text-sm font-bold text-white">
-          {arcanaValue}
-        </span>
+        {variant === "intro" ? null : (
+          <span className="flex h-11 w-11 items-center justify-center rounded-none bg-[#B99353] text-sm font-bold text-white">
+            {arcanaValue}
+          </span>
+        )}
         <div>
           <div className="text-[11px] font-bold tracking-[0.16em] text-[#B99353]">
-            {t("contentArcana", { n: arcanaValue, arcana: arcanaWord })}
+            {variant === "intro" ? t("contentHoverIntroEyebrow") : t("contentArcana", { n: arcanaValue, arcana: arcanaWord })}
           </div>
           <div className="flex flex-wrap items-center gap-2 text-sm text-muted">
             <span>{sphereName}</span>
@@ -123,8 +127,8 @@ export function InterpretationForm({
         </div>
       ) : (
         <label className="mt-3 block text-xs font-semibold tracking-wide text-faint">
-          {t("contentText")}
-          <textarea name="text" defaultValue={edit.text} rows={12} className={field} />
+          {variant === "intro" ? t("contentHoverIntroText") : t("contentText")}
+          <textarea name="text" defaultValue={edit.text} rows={variant === "intro" ? 10 : 12} className={field} />
         </label>
       )}
 

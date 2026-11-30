@@ -18,6 +18,14 @@ export function isPointReadable(sphere: SphereId, point: string, fullyUnlocked: 
   return point === FREE_PREVIEW_POINT;
 }
 
+/** Ancestral program is readable once either neighbouring sphere is fully unlocked. */
+export function isAncestralReadable(
+  neighborSpheres: readonly SphereId[],
+  fullyUnlocked: ReadonlySet<string>
+): boolean {
+  return neighborSpheres.some((sphere) => fullyUnlocked.has(sphere));
+}
+
 export async function getUnlockOrder(): Promise<SphereId[]> {
   const rules = await prisma.unlockRule.findMany({ orderBy: { sortOrder: "asc" } });
   if (rules.length === 0) return [...SPHERE_IDS];

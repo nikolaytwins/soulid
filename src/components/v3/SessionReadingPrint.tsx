@@ -235,12 +235,83 @@ export function SessionReadingPrint({
                 </div>
               </div>
 
-              {arcs.map((ar, i) => (
-                <ArcBlock key={ar.id} ar={ar} arcana={arcana} highlight={i === 0} />
-              ))}
+              {sphereId === "spirituality" ? (
+                <>
+                  <p className="px-1 text-[12px] tracking-[0.18em]" style={{ color: V3_RED, fontFamily: V3_FONT_DISPLAY }}>
+                    {t("starPage.spiritGroupBirth")}
+                  </p>
+                  {arcs
+                    .filter((ar) => ar.point === "apex")
+                    .map((ar) => (
+                      <ArcBlock key={ar.id} ar={ar} arcana={arcana} highlight />
+                    ))}
+                  <p className="px-1 pt-2 text-[12px] tracking-[0.18em]" style={{ color: V3_RED, fontFamily: V3_FONT_DISPLAY }}>
+                    {t("starPage.spiritGroupLower")}
+                  </p>
+                  {arcs
+                    .filter((ar) => ar.point !== "apex")
+                    .map((ar) => (
+                      <ArcBlock key={ar.id} ar={ar} arcana={arcana} />
+                    ))}
+                </>
+              ) : (
+                arcs.map((ar, i) => <ArcBlock key={ar.id} ar={ar} arcana={arcana} highlight={i === 0} />)
+              )}
             </section>
           );
         })}
+
+        {model.ancestral.length > 0 ? (
+          <section className="session-print-sphere flex flex-col gap-5">
+            <CornerFrame
+              className="session-print-block flex flex-col gap-4 p-[clamp(24px,3vw,40px)]"
+              style={{ background: "rgba(185,147,83,.14)", border: `1.5px solid ${V3_GOLD}` }}
+              arm={50}
+            >
+              <span className="text-xs tracking-[0.2em]" style={{ color: V3_RED }}>
+                {t("starPage.ancestralProgramsPart")}
+              </span>
+              <span
+                className="text-[clamp(36px,4vw,56px)] uppercase leading-none tracking-[0.03em]"
+                style={{ fontFamily: V3_FONT_DISPLAY }}
+              >
+                {t("starPage.ancestralPrograms")}
+              </span>
+              <span className="text-[17px] leading-[1.75] text-pretty" style={{ color: "#2E2A28" }}>
+                {t("starPage.ancestralProgramsPurpose")}
+              </span>
+            </CornerFrame>
+            {model.ancestral.map((ar) => (
+              <ArcBlock key={ar.id} ar={ar} arcana={arcana} />
+            ))}
+          </section>
+        ) : null}
+
+        {model.fatal.length > 0 ? (
+          <section className="session-print-sphere flex flex-col gap-5">
+            <CornerFrame
+              className="session-print-block flex flex-col gap-4 p-[clamp(24px,3vw,40px)]"
+              style={{ background: "rgba(225,32,32,.06)", border: `1.5px solid ${V3_RED}` }}
+              arm={50}
+            >
+              <span className="text-xs tracking-[0.2em]" style={{ color: V3_RED }}>
+                {t("starPage.fatalErrorPart")}
+              </span>
+              <span
+                className="text-[clamp(36px,4vw,56px)] uppercase leading-none tracking-[0.03em]"
+                style={{ fontFamily: V3_FONT_DISPLAY }}
+              >
+                {t("starPage.fatalError")}
+              </span>
+              <span className="text-[17px] leading-[1.75] text-pretty" style={{ color: "#2E2A28" }}>
+                {t("starPage.fatalErrorPurpose")}
+              </span>
+            </CornerFrame>
+            {model.fatal.map((ar) => (
+              <ArcBlock key={ar.id} ar={ar} arcana={arcana} highlight />
+            ))}
+          </section>
+        ) : null}
 
         <section className="session-print-sphere flex flex-col gap-5">
           <CornerFrame

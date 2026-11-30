@@ -1,6 +1,10 @@
 import {
+  ANCESTRAL_CONTENT_SPHERE,
+  FATAL_BRIDGE_ID,
+  FATAL_CONTENT_SPHERE,
   SPHERE_IDS,
   SPHERE_POINT_IDS,
+  isAncestralBridgeId,
   sphereSlotKind,
   type PointKind,
   type SphereId,
@@ -23,7 +27,9 @@ const SPHERE_NAME: Record<string, { ru: string; en: string; ar: string }> = {
   money: { ru: "Реализация", en: "Realization", ar: "المال وتحقيق الذات" },
   relationships: { ru: "Отношения", en: "Relationships", ar: "العلاقات" },
   health: { ru: "Здоровье", en: "Health", ar: "الصحة" },
-  soulMission: { ru: "Миссия души", en: "Soul mission", ar: "مهمة الروح" }
+  soulMission: { ru: "Миссия души", en: "Soul mission", ar: "مهمة الروح" },
+  ancestralPrograms: { ru: "Родовые программы", en: "Ancestral programs", ar: "برامج الأسلاف" },
+  fatalError: { ru: "Роковая ошибка", en: "Fatal error", ar: "الخطأ القدري" }
 };
 
 function loc(pack: { ru: string; en: string; ar: string }, locale: string): string {
@@ -34,6 +40,8 @@ function loc(pack: { ru: string; en: string; ar: string }, locale: string): stri
 
 export function demoPointKind(sphere: string, point: string): PointKind {
   if (sphere === "soulMission") return "soul_mission";
+  if (sphere === ANCESTRAL_CONTENT_SPHERE && isAncestralBridgeId(point)) return "ancestral_program";
+  if (sphere === FATAL_CONTENT_SPHERE && point === FATAL_BRIDGE_ID) return "fatal_error";
   if ((SPHERE_IDS as readonly string[]).includes(sphere) && (SPHERE_POINT_IDS as readonly string[]).includes(point)) {
     return sphereSlotKind(sphere as SphereId, point as SpherePointId);
   }

@@ -8,7 +8,7 @@ import {
 import { isValidCalendarDate } from "@/lib/engine/reduce";
 import { loadStarFormula } from "@/lib/domain/formula";
 import { getUnlockOrder } from "@/lib/domain/access";
-import { loadSphereArcs, type ArcReading, type SphereCopy } from "@/lib/domain/star-page";
+import { loadAncestralArcs, loadFatalArcs, loadSphereArcs, type ArcReading, type SphereCopy } from "@/lib/domain/star-page";
 import { formatDob } from "@/lib/domain/dob";
 import { getInterpretation } from "@/lib/domain/content";
 import { productName } from "@/lib/domain/catalog";
@@ -49,6 +49,8 @@ export type SessionReadingModel = {
   order: SphereId[];
   spheres: Record<SphereId, SphereCopy>;
   readings: Record<SphereId, ArcReading[]>;
+  ancestral: ArcReading[];
+  fatal: ArcReading[];
   mission: ArcReading;
 };
 
@@ -56,7 +58,16 @@ export async function loadSessionReading(params: {
   dob: string;
   locale: string;
   name?: string;
-  labels: { ancestral: string; fatal: string; apex: string; inner: string; birthMonth: string; soul: string };
+  labels: {
+    ancestral: string;
+    fatal: string;
+    apex: string;
+    inner: string;
+    birthMonth: string;
+    triangleLeft: string;
+    triangleRight: string;
+    soul: string;
+  };
 }): Promise<SessionReadingModel | null> {
   const parsed = parseSessionDob(params.dob);
   if (!parsed) return null;
@@ -86,6 +97,14 @@ export async function loadSessionReading(params: {
   for (const sphere of SPHERE_IDS) {
     readings[sphere] = await loadSphereArcs(star, sphere, locale, params.labels, allOpen);
   }
+  const ancestral = await loadAncestralArcs(
+    star,
+    locale,
+    { ancestral: params.labels.ancestral },
+    allOpen,
+    Object.fromEntries(SPHERE_IDS.map((id) => [id, spheres[id].name])) as Record<SphereId, string>
+  );
+  const fatal = await loadFatalArcs(star, locale, { fatal: params.labels.fatal }, allOpen);
 
   const missionContent = await getInterpretation({
     sphere: "soulMission",
@@ -104,6 +123,8 @@ export async function loadSessionReading(params: {
     order,
     spheres,
     readings,
+    ancestral,
+    fatal,
     mission: {
       id: "mission",
       point: "apex",

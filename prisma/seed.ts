@@ -1,6 +1,15 @@
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
-import { calculateStarFromIso, canonicalMatchKey } from "../src/lib/engine";
+import {
+  ANCESTRAL_BRIDGE_IDS,
+  ANCESTRAL_CONTENT_SPHERE,
+  FATAL_BRIDGE_ID,
+  FATAL_CONTENT_SPHERE,
+  calculateStarFromIso,
+  canonicalMatchKey,
+  sphereContentPoints,
+  type SphereId
+} from "../src/lib/engine";
 import { buildDemoInterpretation } from "../src/lib/domain/demo-content";
 
 const prisma = new PrismaClient();
@@ -85,7 +94,6 @@ const SPHERES = [
   }
 ] as const;
 
-const POINTS = ["apex", "leftBase", "rightBase", "innerLeft", "innerRight", "innerBottom"] as const;
 
 async function main() {
   console.log("Seeding Soul ID…");
@@ -247,7 +255,7 @@ async function main() {
 
   const rows = [];
   for (const sphere of SPHERES) {
-    for (const point of POINTS) {
+    for (const point of sphereContentPoints(sphere.id as SphereId)) {
       for (let arcana = 1; arcana <= 22; arcana++) {
         for (const locale of LOCALES) {
           const content = buildDemoInterpretation({
@@ -277,6 +285,50 @@ async function main() {
       rows.push({
         sphere: "soulMission",
         point: "apex",
+        arcanaValue: arcana,
+        contentType: content.contentType,
+        locale,
+        title: content.title,
+        body: content.body,
+        isDemo: true
+      });
+    }
+  }
+
+  for (const point of ANCESTRAL_BRIDGE_IDS) {
+    for (let arcana = 1; arcana <= 22; arcana++) {
+      for (const locale of LOCALES) {
+        const content = buildDemoInterpretation({
+          sphere: ANCESTRAL_CONTENT_SPHERE,
+          point,
+          value: arcana,
+          locale
+        });
+        rows.push({
+          sphere: ANCESTRAL_CONTENT_SPHERE,
+          point,
+          arcanaValue: arcana,
+          contentType: content.contentType,
+          locale,
+          title: content.title,
+          body: content.body,
+          isDemo: true
+        });
+      }
+    }
+  }
+
+  for (let arcana = 1; arcana <= 22; arcana++) {
+    for (const locale of LOCALES) {
+      const content = buildDemoInterpretation({
+        sphere: FATAL_CONTENT_SPHERE,
+        point: FATAL_BRIDGE_ID,
+        value: arcana,
+        locale
+      });
+      rows.push({
+        sphere: FATAL_CONTENT_SPHERE,
+        point: FATAL_BRIDGE_ID,
         arcanaValue: arcana,
         contentType: content.contentType,
         locale,

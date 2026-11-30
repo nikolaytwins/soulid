@@ -1,5 +1,13 @@
 import { prisma } from "@/lib/db";
-import { SPHERE_IDS, SPHERE_POINT_IDS } from "@/lib/engine";
+import {
+  ANCESTRAL_CONTENT_SPHERE,
+  FATAL_CONTENT_SPHERE,
+  FATAL_BRIDGE_ID,
+  SPHERE_IDS,
+  isAncestralBridgeId,
+  sphereContentPoints,
+  type SphereId
+} from "@/lib/engine";
 import { serializePlainBody } from "@/lib/domain/content";
 
 export type IngestItemInput = {
@@ -27,8 +35,13 @@ function normalizeBody(raw: string): string {
 }
 
 function validSlot(item: IngestItemInput): boolean {
-  if (!(SPHERE_IDS as readonly string[]).includes(item.sphere)) return false;
-  if (!(SPHERE_POINT_IDS as readonly string[]).includes(item.point)) return false;
+  const sphereOk =
+    (item.sphere === "soulMission" && item.point === "apex") ||
+    (item.sphere === ANCESTRAL_CONTENT_SPHERE && isAncestralBridgeId(item.point)) ||
+    (item.sphere === FATAL_CONTENT_SPHERE && item.point === FATAL_BRIDGE_ID) ||
+    ((SPHERE_IDS as readonly string[]).includes(item.sphere) &&
+      (sphereContentPoints(item.sphere as SphereId) as readonly string[]).includes(item.point));
+  if (!sphereOk) return false;
   if (!Number.isInteger(item.arcanaValue) || item.arcanaValue < 1 || item.arcanaValue > 22) return false;
   if (item.locale !== "ru" && item.locale !== "en" && item.locale !== "ar") return false;
   return Boolean(item.body?.trim());

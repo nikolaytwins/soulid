@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SPHERE_IDS, SPHERE_POINT_IDS } from "@/lib/engine";
-import { buildDemoInterpretation, demoPointKind, demoPointLabel } from "./demo-content";
+import { buildDemoInterpretation, demoPointKind, demoPointLabel, demoSphereName } from "./demo-content";
 
 const ROLE = {
   ancestral_program: { ru: "Родовая программа", en: "Ancestral program", ar: "برنامج الأسلاف" },
@@ -38,6 +38,23 @@ describe("demo placeholders follow the actual point type", () => {
     const money = buildDemoInterpretation({ sphere: "money", point: "apex", value: 1, locale: "ru" });
     expect(money.contentType).toBe("structured");
     expect(JSON.parse(money.body).blocks).toHaveLength(4);
+  });
+
+  it("treats fatalError p45 as fatal error", () => {
+    expect(demoPointKind("fatalError", "p45")).toBe("fatal_error");
+    expect(demoSphereName("fatalError", "ru")).toBe("Роковая ошибка");
+    const demo = buildDemoInterpretation({ sphere: "fatalError", point: "p45", value: 9, locale: "ru" });
+    expect(demo.body).toContain("Роковая ошибка");
+    expect(demo.body).not.toContain("Родовая программа");
+  });
+
+  it("treats ancestralPrograms bridges as ancestral programs", () => {
+    expect(demoPointKind("ancestralPrograms", "p12")).toBe("ancestral_program");
+    expect(demoPointKind("ancestralPrograms", "p51")).toBe("ancestral_program");
+    expect(demoSphereName("ancestralPrograms", "ru")).toBe("Родовые программы");
+    const demo = buildDemoInterpretation({ sphere: "ancestralPrograms", point: "p12", value: 9, locale: "ru" });
+    expect(demo.body).toContain("Родовая программа");
+    expect(demo.body).not.toContain("Роковая ошибка");
   });
 
   it("marks only p45 bases as fatal error; other bases ancestral; bottom inner ordinary", () => {

@@ -1,5 +1,16 @@
 import { prisma } from "@/lib/db";
-import type { SphereId } from "@/lib/engine";
+import {
+  ANCESTRAL_BRIDGE_IDS,
+  ANCESTRAL_CONTENT_SPHERE,
+  FATAL_BRIDGE_ID,
+  FATAL_CONTENT_SPHERE,
+  HOVER_INTRO_ARCANA,
+  HOVER_INTRO_POINT,
+  ancestralLegacySlots,
+  fatalLegacySlots,
+  type AncestralBridgeId,
+  type SphereId
+} from "@/lib/engine";
 import { buildDemoInterpretation } from "@/lib/domain/demo-content";
 
 export type ContentBlock =
@@ -120,4 +131,325 @@ export function pointKeyForBridge(sphere: SphereId, bridgeId: string, triangle: 
   if (triangle.leftBase.id === bridgeId) return "leftBase";
   if (triangle.rightBase.id === bridgeId) return "rightBase";
   return "leftBase";
+}
+
+function isUsableReading(row: { isDemo: boolean; origin: string; body: string } | null): boolean {
+  if (!row) return false;
+  if (row.isDemo || row.origin === "demo") return false;
+  const body = row.body.trim();
+  return Boolean(body) && body !== JSON.stringify({ paragraphs: [""] });
+}
+
+async function findInterpretation(sphere: string, point: string, value: number, locale: string) {
+  return (
+    (await prisma.interpretation.findUnique({
+      where: { sphere_point_arcanaValue_locale: { sphere, point, arcanaValue: value, locale } }
+    })) ??
+    (await prisma.interpretation.findUnique({
+      where: { sphere_point_arcanaValue_locale: { sphere, point, arcanaValue: value, locale: "en" } }
+    }))
+  );
+}
+
+function parseInterpretationRow(source: {
+  title: string;
+  body: string;
+  contentType: string;
+  isDemo: boolean;
+}): ContentBlock {
+  try {
+    const parsed = JSON.parse(source.body) as {
+      paragraphs?: string[];
+      lead?: string;
+      blocks?: { mark: string; label: string; text: string }[];
+    };
+    if (source.contentType === "structured" && parsed.blocks) {
+      return { type: "structured", title: source.title, blocks: parsed.blocks, isDemo: source.isDemo };
+    }
+    return {
+      type: "plain",
+      title: source.title,
+      lead: parsed.lead,
+      paragraphs: parsed.paragraphs ?? [source.body],
+      isDemo: source.isDemo
+    };
+  } catch {
+    return { type: "plain", title: source.title, paragraphs: [source.body], isDemo: source.isDemo };
+  }
+}
+
+export async function getAncestralInterpretation(params: {
+  bridge: AncestralBridgeId;
+  value: number;
+  locale: string;
+}): Promise<ContentBlock | null> {
+  const canonical = await findInterpretation(ANCESTRAL_CONTENT_SPHERE, params.bridge, params.value, params.locale);
+  if (isUsableReading(canonical) && canonical) return parseInterpretationRow(canonical);
+
+  for (const slot of ancestralLegacySlots(params.bridge)) {
+    const legacy = await findInterpretation(slot.sphere, slot.point, params.value, params.locale);
+    if (isUsableReading(legacy) && legacy) return parseInterpretationRow(legacy);
+  }
+
+  return getInterpretation({
+    sphere: ANCESTRAL_CONTENT_SPHERE,
+    point: params.bridge,
+    value: params.value,
+    locale: params.locale
+  });
+}
+
+export async function getFatalInterpretation(params: {
+  value: number;
+  locale: string;
+}): Promise<ContentBlock | null> {
+  const canonical = await findInterpretation(FATAL_CONTENT_SPHERE, FATAL_BRIDGE_ID, params.value, params.locale);
+  if (isUsableReading(canonical) && canonical) return parseInterpretationRow(canonical);
+
+  for (const slot of fatalLegacySlots()) {
+    const legacy = await findInterpretation(slot.sphere, slot.point, params.value, params.locale);
+    if (isUsableReading(legacy) && legacy) return parseInterpretationRow(legacy);
+  }
+
+  return getInterpretation({
+    sphere: FATAL_CONTENT_SPHERE,
+    point: FATAL_BRIDGE_ID,
+    value: params.value,
+    locale: params.locale
+  });
+}
+
+export function isMeaningfulContent(block: ContentBlock | null): block is ContentBlock {
+  if (!block) return false;
+  if (block.type === "structured") return block.blocks.some((b) => b.text.trim());
+  const title = block.title.trim();
+  const lead = (block.lead ?? "").trim();
+  return Boolean(title || lead || block.paragraphs.some((p) => p.trim()));
+}
+
+export function contentParagraphs(block: ContentBlock): string[] {
+  if (block.type === "structured") {
+    return block.blocks
+      .map((b) => [b.label, b.text].filter((s) => s.trim()).join(" — "))
+      .filter((p) => p.trim());
+  }
+  return [block.lead, ...block.paragraphs].filter((p): p is string => Boolean(p?.trim()));
+}
+
+/** Section hover copy written by the expert (not an arcana reading). Empty until filled. */
+export async function getHoverIntro(sphere: string, locale: string): Promise<ContentBlock | null> {
+  const locales = locale === "en" ? ["en"] : [locale, "en"];
+  for (const loc of locales) {
+    const row = await prisma.interpretation.findUnique({
+      where: {
+        sphere_point_arcanaValue_locale: {
+          sphere,
+          point: HOVER_INTRO_POINT,
+          arcanaValue: HOVER_INTRO_ARCANA,
+          locale: loc
+        }
+      }
+    });
+    if (!row) continue;
+    const block = parseInterpretationRow(row);
+    if (isMeaningfulContent(block)) return block;
+  }
+  return null;
+}
+
+const EMPTY_PLAIN = JSON.stringify({ paragraphs: [""] });
+
+export async function ensureHoverIntroCatalog(): Promise<void> {
+  const locales = ["ru", "en", "ar"] as const;
+  const spheres = [ANCESTRAL_CONTENT_SPHERE, FATAL_CONTENT_SPHERE] as const;
+  for (const sphere of spheres) {
+    for (const locale of locales) {
+      await prisma.interpretation.upsert({
+        where: {
+          sphere_point_arcanaValue_locale: {
+            sphere,
+            point: HOVER_INTRO_POINT,
+            arcanaValue: HOVER_INTRO_ARCANA,
+            locale
+          }
+        },
+        create: {
+          sphere,
+          point: HOVER_INTRO_POINT,
+          arcanaValue: HOVER_INTRO_ARCANA,
+          locale,
+          title: "",
+          body: EMPTY_PLAIN,
+          contentType: "plain",
+          isDemo: true,
+          origin: "demo"
+        },
+        update: {}
+      });
+    }
+  }
+}
+
+function sourceRank(row: { origin: string; isDemo: boolean }): number {
+  if (!row.isDemo && (row.origin === "manual" || row.origin === "agent")) return 0;
+  if (!row.isDemo && row.origin === "auto") return 1;
+  return 2;
+}
+
+/** Fill missing 1–22 slots so the expert always sees forms for a sphere/point set. */
+export async function ensureSphereCatalog(sphere: string, points: readonly string[]): Promise<void> {
+  if (!points.length) return;
+  const locales = ["ru", "en", "ar"] as const;
+  const existing = await prisma.interpretation.findMany({
+    where: { sphere, point: { in: [...points] } },
+    select: { point: true, arcanaValue: true, locale: true }
+  });
+  const have = new Set(existing.map((r) => `${r.point}:${r.arcanaValue}:${r.locale}`));
+  const toCreate: {
+    sphere: string;
+    point: string;
+    arcanaValue: number;
+    locale: string;
+    title: string;
+    body: string;
+    contentType: string;
+    isDemo: boolean;
+    origin: string;
+  }[] = [];
+  for (const point of points) {
+    for (const locale of locales) {
+      for (let arcanaValue = 1; arcanaValue <= 22; arcanaValue++) {
+        if (have.has(`${point}:${arcanaValue}:${locale}`)) continue;
+        toCreate.push({
+          sphere,
+          point,
+          arcanaValue,
+          locale,
+          title: "",
+          body: EMPTY_PLAIN,
+          contentType: "plain",
+          isDemo: true,
+          origin: "demo"
+        });
+      }
+    }
+  }
+  const CHUNK = 100;
+  for (let i = 0; i < toCreate.length; i += CHUNK) {
+    await prisma.interpretation.createMany({ data: toCreate.slice(i, i + CHUNK) });
+  }
+}
+
+/** Create 22 empty (or migrated) slots so the expert can type ancestral readings in admin. */
+export async function ensureAncestralCatalog(): Promise<void> {
+  const locales = ["ru", "en", "ar"] as const;
+  const existing = await prisma.interpretation.findMany({
+    where: { sphere: ANCESTRAL_CONTENT_SPHERE },
+    select: { point: true, arcanaValue: true, locale: true }
+  });
+  const have = new Set(existing.map((r) => `${r.point}:${r.arcanaValue}:${r.locale}`));
+
+  const legacy = await prisma.interpretation.findMany({
+    where: {
+      OR: ANCESTRAL_BRIDGE_IDS.flatMap((bridge) =>
+        ancestralLegacySlots(bridge).map((slot) => ({ sphere: slot.sphere, point: slot.point }))
+      )
+    }
+  });
+  const legacyByKey = new Map(legacy.map((r) => [`${r.sphere}:${r.point}:${r.arcanaValue}:${r.locale}`, r] as const));
+
+  const toCreate: {
+    sphere: string;
+    point: string;
+    arcanaValue: number;
+    locale: string;
+    title: string;
+    body: string;
+    contentType: string;
+    isDemo: boolean;
+    origin: string;
+  }[] = [];
+
+  for (const bridge of ANCESTRAL_BRIDGE_IDS) {
+    for (const locale of locales) {
+      for (let arcanaValue = 1; arcanaValue <= 22; arcanaValue++) {
+        if (have.has(`${bridge}:${arcanaValue}:${locale}`)) continue;
+        const candidates = ancestralLegacySlots(bridge)
+          .map((slot) => legacyByKey.get(`${slot.sphere}:${slot.point}:${arcanaValue}:${locale}`))
+          .filter((row): row is NonNullable<typeof row> => Boolean(row && isUsableReading(row)))
+          .sort((a, b) => sourceRank(a) - sourceRank(b));
+        const src = candidates[0];
+        toCreate.push({
+          sphere: ANCESTRAL_CONTENT_SPHERE,
+          point: bridge,
+          arcanaValue,
+          locale,
+          title: src?.title ?? "",
+          body: src?.body ?? EMPTY_PLAIN,
+          contentType: src?.contentType ?? "plain",
+          isDemo: src ? src.isDemo : true,
+          origin: src?.origin ?? "demo"
+        });
+      }
+    }
+  }
+
+  const CHUNK = 100;
+  for (let i = 0; i < toCreate.length; i += CHUNK) {
+    await prisma.interpretation.createMany({ data: toCreate.slice(i, i + CHUNK) });
+  }
+}
+
+/** Create 22 empty (or migrated) slots so the expert can type the fatal-error reading in admin. */
+export async function ensureFatalCatalog(): Promise<void> {
+  const locales = ["ru", "en", "ar"] as const;
+  const existing = await prisma.interpretation.findMany({
+    where: { sphere: FATAL_CONTENT_SPHERE, point: FATAL_BRIDGE_ID },
+    select: { arcanaValue: true, locale: true }
+  });
+  const have = new Set(existing.map((r) => `${r.arcanaValue}:${r.locale}`));
+
+  const legacy = await prisma.interpretation.findMany({
+    where: { OR: fatalLegacySlots().map((slot) => ({ sphere: slot.sphere, point: slot.point })) }
+  });
+  const legacyByKey = new Map(legacy.map((r) => [`${r.sphere}:${r.point}:${r.arcanaValue}:${r.locale}`, r] as const));
+
+  const toCreate: {
+    sphere: string;
+    point: string;
+    arcanaValue: number;
+    locale: string;
+    title: string;
+    body: string;
+    contentType: string;
+    isDemo: boolean;
+    origin: string;
+  }[] = [];
+
+  for (const locale of locales) {
+    for (let arcanaValue = 1; arcanaValue <= 22; arcanaValue++) {
+      if (have.has(`${arcanaValue}:${locale}`)) continue;
+      const candidates = fatalLegacySlots()
+        .map((slot) => legacyByKey.get(`${slot.sphere}:${slot.point}:${arcanaValue}:${locale}`))
+        .filter((row): row is NonNullable<typeof row> => Boolean(row && isUsableReading(row)))
+        .sort((a, b) => sourceRank(a) - sourceRank(b));
+      const src = candidates[0];
+      toCreate.push({
+        sphere: FATAL_CONTENT_SPHERE,
+        point: FATAL_BRIDGE_ID,
+        arcanaValue,
+        locale,
+        title: src?.title ?? "",
+        body: src?.body ?? EMPTY_PLAIN,
+        contentType: src?.contentType ?? "plain",
+        isDemo: src ? src.isDemo : true,
+        origin: src?.origin ?? "demo"
+      });
+    }
+  }
+
+  const CHUNK = 100;
+  for (let i = 0; i < toCreate.length; i += CHUNK) {
+    await prisma.interpretation.createMany({ data: toCreate.slice(i, i + CHUNK) });
+  }
 }

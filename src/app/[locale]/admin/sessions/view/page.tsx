@@ -39,6 +39,8 @@ export default async function AdminSessionViewPage({
       apex: tPoints("apex", { arcana }),
       birthMonth: tPoints("birthMonth"),
       inner: tPoints("inner", { arcana }),
+      triangleLeft: tPoints("triangleLeft"),
+      triangleRight: tPoints("triangleRight"),
       soul: tPoints("soul")
     }
   });

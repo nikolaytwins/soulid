@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/routing";
 import type { SphereId } from "@/lib/engine";
-import { sphereSlotKind, ZONE_TO_SPHERE } from "@/lib/engine";
+import { BRIDGE_KIND, isAncestralBridgeId, isFatalBridgeId, sphereSlotKind, ZONE_TO_SPHERE } from "@/lib/engine";
 import { V2StarSvg, type HoverTip } from "./StarSvg";
 import { V2LockIcon, V2MiniStar, V2TriangleSvg } from "./TriangleSvg";
 import { SphereArt } from "./SphereArt";
@@ -13,6 +13,7 @@ import { V3Logo } from "./Logo";
 import { V3UserCluster } from "./UserCluster";
 import { CornerFrame } from "./CornerFrame";
 import { sphereInnerDots, starGeometry, type Pt } from "@/components/star/geometry";
+import type { ContentBlock } from "@/lib/domain/content";
 import type { ArcReading, StarPageModel } from "@/lib/domain/star-page";
 import type { PatternReading } from "@/lib/domain/patterns";
 import type { NavStar } from "@/lib/domain/nav-stars";
@@ -30,14 +31,17 @@ import {
   V3_INK,
   V3_MISSION,
   V3_MUTED,
+  V3_NEU,
   V3_RED,
 } from "@/lib/v3";
 import { PayHint } from "@/components/pay/PayHint";
 
-type ViewId = SphereId | "soulMission";
+type ViewId = SphereId | "soulMission" | "ancestralPrograms" | "fatalError";
 
 type Panel =
   | { type: "point"; j: number; ctx: SphereId }
+  | { type: "ancestral"; j: number }
+  | { type: "fatal"; j: number }
   | { type: "offer"; k: SphereId }
   | { type: "blocked"; k: SphereId }
   | { type: "mission" };
@@ -45,9 +49,22 @@ type Panel =
 const BRIDGES = ["p23", "p34", "p45", "p51", "p12"] as const;
 const INNER_SLOTS = ["innerLeft", "innerRight", "innerBottom"] as const;
 
+function introParagraphs(block: ContentBlock): string[] {
+  if (block.type === "structured") {
+    return block.blocks
+      .map((b) => [b.label, b.text].filter((s) => s.trim()).join(" — "))
+      .filter((p) => p.trim());
+  }
+  return [block.lead, ...block.paragraphs].filter((p): p is string => Boolean(p?.trim()));
+}
+
 export function V3StarExperience({
   model,
   readings,
+  ancestralReadings,
+  ancestralIntro = null,
+  fatalReadings,
+  fatalIntro = null,
   missionReading,
   patterns = [],
   focusLatest,
@@ -56,6 +73,10 @@ export function V3StarExperience({
 }: {
   model: StarPageModel;
   readings: Record<SphereId, ArcReading[]>;
+  ancestralReadings: ArcReading[];
+  ancestralIntro?: ContentBlock | null;
+  fatalReadings: ArcReading[];
+  fatalIntro?: ContentBlock | null;
   missionReading: ArcReading | null;
   patterns?: PatternReading[];
   focusLatest?: boolean;
@@ -161,6 +182,15 @@ export function V3StarExperience({
     return model.star.bridges[BRIDGES[j]].spheres;
   }
 
+  function onAncestral() {
+    setActive("ancestralPrograms");
+    setPanel(null);
+    setWhy(false);
+    setHoverPt(null);
+    setHoverTip(null);
+    trackClient("sphere_viewed", { profileId: model.profileId, payload: { sphere: "ancestralPrograms" } });
+  }
+
   function onPoint(j: number) {
     const ks = ptSpheres(j);
     const open = ks.filter((s) => unlocked.has(s));
@@ -168,10 +198,41 @@ export function V3StarExperience({
       const prefer = model.nextSphere && ks.includes(model.nextSphere) ? model.nextSphere : ks[0];
       return requestUnlock(prefer);
     }
-    const ctx = active !== "soulMission" && ks.includes(active) ? active : open[0];
-    setPanel({ type: "point", j, ctx });
+    const bridge = BRIDGES[j];
     setHoverPt(null);
     setHoverTip(null);
+    if (BRIDGE_KIND[bridge] === "ancestral_program") {
+      setActive("ancestralPrograms");
+      setPanel({ type: "ancestral", j });
+      return;
+    }
+    setActive("fatalError");
+    setPanel({ type: "fatal", j });
+  }
+
+  function onFatal() {
+    setActive("fatalError");
+    setPanel(null);
+    setWhy(false);
+    setHoverPt(null);
+    setHoverTip(null);
+    trackClient("sphere_viewed", { profileId: model.profileId, payload: { sphere: "fatalError" } });
+  }
+
+  function onTrianglePoint(j: number) {
+    if (active === "spirituality") {
+      const tri = model.star.spheres.spirituality;
+      const bridge = BRIDGES[j];
+      if (tri.leftBase.id === bridge) {
+        scrollTo("arc-spirituality-leftBase");
+        return;
+      }
+      if (tri.rightBase.id === bridge) {
+        scrollTo("arc-spirituality-rightBase");
+        return;
+      }
+    }
+    onPoint(j);
   }
 
   function scrollTo(id: string) {
@@ -281,6 +342,9 @@ export function V3StarExperience({
 
   const labels = Object.fromEntries(model.order.map((id) => [id, model.spheres[id].name])) as Record<SphereId, string>;
   const viewingMission = active === "soulMission";
+  const viewingAncestral = active === "ancestralPrograms";
+  const viewingFatal = active === "fatalError";
+  const viewingSphere = !viewingMission && !viewingAncestral && !viewingFatal;
   const act = viewingMission
     ? {
         name: t("starPage.soulMission"),
@@ -288,16 +352,71 @@ export function V3StarExperience({
         part: t("starPage.soulMissionPart"),
         zone: -1
       }
-    : model.spheres[active];
-  const col = viewingMission ? V3_MISSION : SPHERE_TINT[active];
-  const arcs = viewingMission ? (missionOpen && missionReading ? [missionReading] : []) : (readings[active] ?? []);
-  const fullyOpen = viewingMission ? missionOpen : unlocked.has(active);
-  /** Spheres always show decode (free apex); mission still gated. */
+    : viewingAncestral
+      ? {
+          name: t("starPage.ancestralPrograms"),
+          purpose: t("starPage.ancestralProgramsPurpose"),
+          part: t("starPage.ancestralProgramsPart"),
+          zone: -1
+        }
+      : viewingFatal
+        ? {
+            name: t("starPage.fatalError"),
+            purpose: t("starPage.fatalErrorPurpose"),
+            part: t("starPage.fatalErrorPart"),
+            zone: 2
+          }
+        : model.spheres[active as SphereId];
+  const sectionIntro = viewingAncestral ? ancestralIntro : viewingFatal ? fatalIntro : null;
+  const sectionIntroTitle = sectionIntro?.title.trim() ?? "";
+  const sectionIntroParas = sectionIntro ? introParagraphs(sectionIntro) : [];
+  const showSectionIntroTitle = Boolean(sectionIntroTitle && sectionIntroTitle.toUpperCase() !== act.name.toUpperCase());
+  const col = viewingMission
+    ? V3_MISSION
+    : viewingAncestral
+      ? V3_NEU
+      : viewingFatal
+        ? { ...V3_NEU, a2: V3_RED }
+        : SPHERE_TINT[active as SphereId];
+  const arcs = viewingMission
+    ? missionOpen && missionReading
+      ? [missionReading]
+      : []
+    : viewingAncestral
+      ? ancestralReadings
+      : viewingFatal
+        ? fatalReadings
+        : (readings[active as SphereId] ?? []);
+  const fullyOpen = viewingMission
+    ? missionOpen
+    : viewingAncestral
+      ? ancestralReadings.every((a) => !a.locked)
+      : viewingFatal
+        ? fatalReadings.every((a) => !a.locked)
+        : unlocked.has(active);
+  /** Spheres and ancestral always show decode; mission still gated. */
   const activeOpen = viewingMission ? missionOpen : true;
-  const viewingPreview = !viewingMission && !unlocked.has(active);
+  const viewingPreview = viewingSphere && !unlocked.has(active);
+  const viewingSpirit = viewingSphere && active === "spirituality";
+  const birthArcs = viewingSpirit ? arcs.filter((a) => a.point === "apex") : [];
+  const lowerArcs = viewingSpirit ? arcs.filter((a) => a.point !== "apex") : [];
   const progressText = t("starPage.progressCount", { n: nOpen, total: 5 });
   const missionWords = t("starPage.soulMission").split(" ");
   const missionLabel: [string, string] = [missionWords[0] ?? "Миссия", missionWords.slice(1).join(" ") || "души"];
+  const ancestralOpenAny = ancestralReadings.some((a) => !a.locked);
+  const ancestralChip: "a" | "o" | "l" = viewingAncestral ? "a" : ancestralOpenAny ? "o" : "l";
+  const fatalOpenAny = fatalReadings.some((a) => !a.locked);
+  const fatalChip: "a" | "o" | "l" = viewingFatal ? "a" : fatalOpenAny ? "o" : "l";
+  const fatalChipStyle: Record<"a" | "o" | "l", React.CSSProperties> = {
+    a: { background: V3_RED, color: "#FFFFFF" },
+    o: { background: "rgba(225,32,32,.12)", color: V3_INK },
+    l: { background: "transparent", color: "#6B6461", fontWeight: 600 }
+  };
+  const ancestralChipStyle: Record<"a" | "o" | "l", React.CSSProperties> = {
+    a: { background: V3_GOLD, color: "#FFFFFF" },
+    o: { background: "rgba(185,147,83,.22)", color: V3_INK },
+    l: { background: "transparent", color: "#6B6461", fontWeight: 600 }
+  };
   const missionChip: "a" | "o" | "x" | "l" = viewingMission && missionOpen ? "a" : missionOpen ? "o" : !model.nextSphere ? "x" : "l";
   const missionChipStyle: Record<"a" | "o" | "x" | "l", React.CSSProperties> = {
     a: { background: V3_MISSION.a2, color: "#FFFFFF" },
@@ -305,15 +424,17 @@ export function V3StarExperience({
     x: { background: "#FFFFFF", color: V3_MISSION.ink, outline: "1.5px dashed " + V3_MISSION.acc, outlineOffset: -2 },
     l: { background: "transparent", color: "#6B6461", fontWeight: 600 }
   };
-  const nextIdx = viewingMission ? -1 : model.order.indexOf(active) + 1;
+  const nextIdx = viewingSphere ? model.order.indexOf(active) + 1 : -1;
   const nextId = nextIdx >= 0 ? model.order[nextIdx] : undefined;
   const nextOpen = Boolean(nextId && unlocked.has(nextId));
   /** After a fully open sphere — invite to open the next one (free apex), not pay. */
-  const goNextSphere = Boolean(fullyOpen && nextId && !viewingMission);
-  const previewPrice = !viewingMission ? model.prices[active] : null;
-  const showMissionNext = !viewingMission && !nextId && missionOpen;
+  const goNextSphere = Boolean(fullyOpen && nextId && viewingSphere);
+  const previewPrice = viewingSphere ? model.prices[active as SphereId] : null;
+  const showMissionNext = viewingSphere && !nextId && missionOpen;
   const lockedArcs = arcs.filter((a) => a.locked);
   const openArcs = arcs.filter((a) => !a.locked);
+  const openBirthArcs = viewingSpirit ? openArcs.filter((a) => a.point === "apex") : [];
+  const openLowerArcs = viewingSpirit ? openArcs.filter((a) => a.point !== "apex") : [];
 
   function skuForSphere(k: SphereId): string | undefined {
     const price = model.prices[k];
@@ -328,20 +449,37 @@ export function V3StarExperience({
     let eyebrow = "";
     let value = "";
     let hint = "";
+    let introTitle = "";
+    let introParas: string[] = [];
     if (hoverTip.kind === "bridge") {
       at = I[hoverTip.j];
       const ks = ptSpheres(hoverTip.j);
       const open = ks.some((s) => unlocked.has(s));
-      const ctx = active !== "soulMission" && ks.includes(active) ? active : ks.find((s) => unlocked.has(s));
+      const bridge = BRIDGES[hoverTip.j];
+      const ancestral = BRIDGE_KIND[bridge] === "ancestral_program";
+      const ctx =
+        viewingSphere && ks.includes(active) ? active : ks.find((s) => unlocked.has(s));
       const pointKey =
-        ctx && model.star.spheres[ctx].leftBase.id === BRIDGES[hoverTip.j] ? "leftBase" : "rightBase";
-      const fatal = ctx ? sphereSlotKind(ctx, pointKey) === "fatal_error" : hoverTip.j === 2;
+        ctx && model.star.spheres[ctx].leftBase.id === bridge ? "leftBase" : "rightBase";
+      const fatal = ancestral ? false : ctx ? sphereSlotKind(ctx, pointKey) === "fatal_error" : hoverTip.j === 2;
       eyebrow = (fatal ? t("points.fatal") : t("points.ancestral")).toUpperCase();
-      value = t("points.arcana", { arcana, value: model.star.bridges[BRIDGES[hoverTip.j]].value });
-      hint =
-        open && ctx
-          ? t("points.clickRead", { name: model.spheres[ctx].name })
-          : t("points.opensWith", { name: model.spheres[ks[0]].name });
+      value = t("points.arcana", { arcana, value: model.star.bridges[bridge].value });
+      hint = ancestral
+        ? open
+          ? t("points.clickReadAncestral")
+          : t("points.opensWith", { name: model.spheres[ks[0]].name })
+        : fatal
+          ? open
+            ? t("points.clickReadFatal")
+            : t("points.opensWith", { name: model.spheres[ks[0]].name })
+          : open && ctx
+            ? t("points.clickRead", { name: model.spheres[ctx].name })
+            : t("points.opensWith", { name: model.spheres[ks[0]].name });
+      const intro = ancestral ? ancestralIntro : fatal ? fatalIntro : null;
+      if (intro) {
+        introTitle = intro.title.trim();
+        introParas = introParagraphs(intro);
+      }
     } else if (hoverTip.kind === "apex") {
       const sphere = ZONE_TO_SPHERE[hoverTip.zone];
       const copy = model.spheres[sphere];
@@ -374,10 +512,12 @@ export function V3StarExperience({
     // Matches v3 StarSvg viewBox="-155 -152 310 276"
     const vb = { x: -155, y: -152, w: 310, h: 276 };
     const sphereIntro = hoverTip.kind === "apex";
+    const richIntro = introParas.length > 0 || Boolean(introTitle);
+    const showIntroTitle = introTitle && introTitle.toUpperCase() !== eyebrow;
     return (
       <div
         className={`pointer-events-none absolute z-[3] flex flex-col gap-1 px-4 py-3 shadow-[0_12px_30px_rgba(90,60,30,.15)] ${
-          sphereIntro ? "w-[min(280px,70vw)]" : "w-[230px]"
+          richIntro ? "w-[min(320px,78vw)]" : sphereIntro ? "w-[min(280px,70vw)]" : "w-[230px]"
         }`}
         style={{
           background: "rgba(255,255,255,.96)",
@@ -391,12 +531,32 @@ export function V3StarExperience({
         <span className="text-[11px] tracking-[0.16em]" style={{ color: V3_RED }}>
           {eyebrow}
         </span>
-        <span className={sphereIntro ? "text-[22px] leading-tight" : "text-[20px]"} style={{ fontFamily: V3_FONT_DISPLAY }}>
-          {value}
-        </span>
-        <span className={`leading-snug ${sphereIntro ? "text-[13px]" : "text-xs"}`} style={{ color: V3_MUTED }}>
-          {hint}
-        </span>
+        {richIntro ? (
+          <>
+            {showIntroTitle ? (
+              <span className="text-[20px] leading-tight" style={{ fontFamily: V3_FONT_DISPLAY }}>
+                {introTitle}
+              </span>
+            ) : null}
+            {introParas.map((p) => (
+              <span key={p.slice(0, 40)} className="text-[13px] leading-snug" style={{ color: "#3A3532" }}>
+                {p}
+              </span>
+            ))}
+            <span className="text-xs leading-snug" style={{ color: V3_MUTED }}>
+              {hint}
+            </span>
+          </>
+        ) : (
+          <>
+            <span className={sphereIntro ? "text-[22px] leading-tight" : "text-[20px]"} style={{ fontFamily: V3_FONT_DISPLAY }}>
+              {value}
+            </span>
+            <span className={`leading-snug ${sphereIntro ? "text-[13px]" : "text-xs"}`} style={{ color: V3_MUTED }}>
+              {hint}
+            </span>
+          </>
+        )}
       </div>
     );
   }
@@ -460,14 +620,14 @@ export function V3StarExperience({
         star={model.star}
         mobile
         lockStyle="blur"
-        activeSphere={viewingMission ? null : active}
+        activeSphere={viewingSphere ? active : null}
         missionActive={viewingMission}
         unlocked={model.unlocked}
         nextSphere={model.nextSphere}
         hoverPt={hoverPt}
         hoverZone={hoverZone}
         hoverTip={hoverTip}
-        selectedPt={panel?.type === "point" ? panel.j : null}
+        selectedPt={panel?.type === "point" || panel?.type === "ancestral" || panel?.type === "fatal" ? panel.j : null}
         labels={labels}
         missionLabel={missionLabel}
         onSphere={onSphere}
@@ -550,15 +710,39 @@ export function V3StarExperience({
             >
               <div className="relative flex items-center justify-between gap-3">
                 <span className="text-xs tracking-[0.2em]" style={{ color: V3_RED }}>
-                  {viewingMission ? t("offer.center") : t("v2.sphereOf", { n: model.order.indexOf(active) + 1 })}
+                  {viewingMission
+                    ? t("offer.center")
+                    : viewingAncestral
+                      ? t("starPage.ancestralPrograms")
+                      : viewingFatal
+                        ? t("starPage.fatalError")
+                        : t("v2.sphereOf", { n: model.order.indexOf(active) + 1 })}
                 </span>
                 <span className="flex h-[52px] w-[52px] items-center justify-center">
-                  <V2MiniStar zones={viewingMission ? [] : [act.zone]} size={24} center={viewingMission} />
+                  <V2MiniStar
+                    zones={viewingMission ? [] : viewingAncestral ? [0, 1, 3, 4] : viewingFatal ? [2] : [act.zone]}
+                    size={24}
+                    center={viewingMission}
+                  />
                 </span>
               </div>
               <div className="relative flex flex-col gap-3">
                 <span className="text-[clamp(36px,3.6vw,50px)] uppercase leading-none tracking-[0.03em]" style={{ fontFamily: V3_FONT_DISPLAY }}>{act.name}</span>
                 <span className="text-[15px] leading-[1.7] text-pretty" style={{ color: "#3A3532" }}>{act.purpose}</span>
+                {sectionIntro && (showSectionIntroTitle || sectionIntroParas.length > 0) ? (
+                  <div className="flex flex-col gap-2 border-t border-[rgba(185,147,83,.35)] pt-3">
+                    {showSectionIntroTitle ? (
+                      <span className="text-[18px] leading-tight" style={{ fontFamily: V3_FONT_DISPLAY }}>
+                        {sectionIntroTitle}
+                      </span>
+                    ) : null}
+                    {sectionIntroParas.map((p) => (
+                      <span key={p.slice(0, 40)} className="text-[15px] leading-[1.7] text-pretty" style={{ color: "#3A3532" }}>
+                        {p}
+                      </span>
+                    ))}
+                  </div>
+                ) : null}
               </div>
               {activeOpen ? (
                 <div className="relative flex flex-col gap-3">
@@ -591,9 +775,23 @@ export function V3StarExperience({
                           title={ar.role}
                           style={style}
                           onClick={() => {
-                            if (!viewingMission && i === 1) onPoint((ZONE_TO_SPHERE.indexOf(active) + 4) % 5);
-                            else if (!viewingMission && i === 2) onPoint(ZONE_TO_SPHERE.indexOf(active));
-                            else scrollTo(ar.id);
+                            if (viewingAncestral && isAncestralBridgeId(ar.point)) {
+                              const j = BRIDGES.indexOf(ar.point);
+                              if (j >= 0) onPoint(j);
+                              return;
+                            }
+                            if (viewingFatal && isFatalBridgeId(ar.point)) {
+                              const j = (BRIDGES as readonly string[]).indexOf(ar.point);
+                              if (j >= 0) onPoint(j);
+                              return;
+                            }
+                            if (viewingSphere && (ar.point === "leftBase" || ar.point === "rightBase")) {
+                              const bridge = model.star.spheres[active][ar.point].id;
+                              const j = (BRIDGES as readonly string[]).indexOf(bridge);
+                              if (j >= 0) onPoint(j);
+                              return;
+                            }
+                            scrollTo(ar.id);
                           }}
                         >
                           {ar.value}
@@ -662,6 +860,32 @@ export function V3StarExperience({
             })}
             <button
               type="button"
+              onClick={onAncestral}
+              className="flex shrink-0 items-center gap-2 whitespace-nowrap rounded-none px-4 py-2.5 text-sm font-bold"
+              style={{ minHeight: 44, border: "none", cursor: "pointer", ...ancestralChipStyle[ancestralChip] }}
+            >
+              <span
+                className="h-2 w-2 shrink-0 rounded-none"
+                style={{ background: ancestralChip === "a" ? "#FFFFFF" : ancestralChip === "l" ? "#D9D4DE" : V3_GOLD }}
+              />
+              {t("starPage.ancestralPrograms")}
+              {!ancestralOpenAny ? <V2LockIcon /> : null}
+            </button>
+            <button
+              type="button"
+              onClick={onFatal}
+              className="flex shrink-0 items-center gap-2 whitespace-nowrap rounded-none px-4 py-2.5 text-sm font-bold"
+              style={{ minHeight: 44, border: "none", cursor: "pointer", ...fatalChipStyle[fatalChip] }}
+            >
+              <span
+                className="h-2 w-2 shrink-0 rounded-none"
+                style={{ background: fatalChip === "a" ? "#FFFFFF" : fatalChip === "l" ? "#D9D4DE" : V3_RED }}
+              />
+              {t("starPage.fatalError")}
+              {!fatalOpenAny ? <V2LockIcon /> : null}
+            </button>
+            <button
+              type="button"
               onClick={onMission}
               className="flex shrink-0 items-center gap-2 whitespace-nowrap rounded-none px-4 py-2.5 text-sm font-bold"
               style={{ minHeight: 44, border: "none", cursor: "pointer", ...missionChipStyle[missionChip] }}
@@ -689,16 +913,20 @@ export function V3StarExperience({
               />
               <div className="relative flex items-center gap-3">
                 <span className="flex h-12 w-12 items-center justify-center rounded-none bg-[#F8EACB]">
-                  <V2MiniStar zones={viewingMission ? [] : [act.zone]} size={24} center={viewingMission} />
+                  <V2MiniStar
+                    zones={viewingMission ? [] : viewingAncestral ? [0, 1, 3, 4] : viewingFatal ? [2] : [act.zone]}
+                    size={24}
+                    center={viewingMission}
+                  />
                 </span>
                 <div className="flex flex-col gap-0.5">
                   <span className="text-sm font-bold">{t("starPage.fragment")}</span>
                   <span className="text-xs opacity-70">{act.part}</span>
                 </div>
               </div>
-              {activeOpen && !viewingMission ? (
+              {activeOpen && viewingSphere ? (
                 <div className="relative flex justify-center py-1">
-                  <V2TriangleSvg width={190} sphere={active} star={model.star} onPoint={onPoint} />
+                  <V2TriangleSvg width={190} sphere={active as SphereId} star={model.star} onPoint={onTrianglePoint} />
                 </div>
               ) : null}
               {activeOpen ? (
@@ -706,39 +934,26 @@ export function V3StarExperience({
                   <span className="px-2 pb-1.5 pt-2 text-[11px] tracking-[0.2em]" style={{ color: V3_RED }}>
                     {t("starPage.contents")}
                   </span>
-                  {arcs.map((ar, i) => (
-                    <button
-                      key={ar.id}
-                      type="button"
-                      onClick={() => (ar.locked ? scrollTo("unlock-rest") : scrollTo(ar.id))}
-                      className="flex items-center gap-3 rounded-[14px] px-2 py-2 text-left hover:bg-[#F6F3F3]"
-                      style={{ color: V3_INK, background: "none", border: "none", cursor: "pointer" }}
-                    >
-                      <span
-                        className="flex h-[34px] w-[34px] shrink-0 items-center justify-center text-[18px]"
-                        style={{
-                          borderRadius: "50%",
-                          fontFamily: V3_FONT_DISPLAY,
-                          color: i === 0 ? "#FFFFFF" : V3_RED,
-                          background: i === 0 ? V3_RED : "transparent",
-                          border: i === 0 ? "none" : `1px solid ${V3_GOLD}`,
-                          boxSizing: "border-box",
-                          opacity: ar.locked ? 0.55 : 1
-                        }}
-                      >
-                        {ar.value}
+                  {viewingSpirit ? (
+                    <>
+                      <span className="px-2 pb-1 pt-2 text-[10px] tracking-[0.16em]" style={{ color: V3_GOLD }}>
+                        {t("starPage.spiritGroupBirth")}
                       </span>
-                      <span className="flex min-w-0 flex-1 flex-col gap-px">
-                        <span className="text-sm font-bold">
-                          {ar.locked
-                            ? t("points.arcana", { arcana, value: ar.value })
-                            : (ar.content?.title ?? t("points.arcana", { arcana, value: ar.value }))}
-                        </span>
-                        <span className="text-xs text-[#6B6461]">{ar.role}</span>
+                      {birthArcs.map((ar) => (
+                        <ContentsArcButton key={ar.id} ar={ar} highlight arcana={arcana} t={t} onPick={scrollTo} />
+                      ))}
+                      <span className="px-2 pb-1 pt-3 text-[10px] tracking-[0.16em]" style={{ color: V3_GOLD }}>
+                        {t("starPage.spiritGroupLower")}
                       </span>
-                      {ar.locked ? <V2LockIcon /> : null}
-                    </button>
-                  ))}
+                      {lowerArcs.map((ar) => (
+                        <ContentsArcButton key={ar.id} ar={ar} arcana={arcana} t={t} onPick={scrollTo} />
+                      ))}
+                    </>
+                  ) : (
+                    arcs.map((ar, i) => (
+                      <ContentsArcButton key={ar.id} ar={ar} highlight={i === 0} arcana={arcana} t={t} onPick={scrollTo} />
+                    ))
+                  )}
                 </div>
               ) : null}
             </aside>
@@ -751,14 +966,16 @@ export function V3StarExperience({
               >
                 <div className="relative aspect-[2/1] w-full overflow-hidden lg:order-last lg:aspect-auto lg:flex lg:min-h-[240px] lg:w-auto lg:flex-[1_1_240px] lg:justify-center">
                   <div className="relative h-full min-h-[220px] w-full max-w-[300px]">
-                    <SphereArt sphere={viewingMission ? undefined : active} mission={viewingMission} />
+                    <SphereArt sphere={viewingSphere ? (active as SphereId) : undefined} mission={viewingMission} />
                   </div>
                 </div>
                 <div className="relative z-[1] flex min-w-0 flex-col items-start justify-center gap-4 lg:flex-[1_1_300px]">
                   <span className="text-xs tracking-[0.2em]" style={{ color: V3_RED }}>
                     {viewingMission
                       ? t("offer.center")
-                      : `${t("v2.sphereOf", { n: model.order.indexOf(active) + 1 })} · ${act.part.toUpperCase()}`}
+                      : viewingAncestral || viewingFatal
+                        ? act.part.toUpperCase()
+                        : `${t("v2.sphereOf", { n: model.order.indexOf(active) + 1 })} · ${act.part.toUpperCase()}`}
                   </span>
                   <span
                     className="text-[clamp(40px,4.4vw,62px)] uppercase leading-none tracking-[0.03em]"
@@ -781,15 +998,15 @@ export function V3StarExperience({
                   >
                     {fullyOpen
                       ? `✓ ${t("starPage.openedBadge")}`
-                      : viewingPreview
+                      : viewingPreview || ((viewingAncestral || viewingFatal) && lockedArcs.length > 0)
                         ? t("starPage.previewBadge")
                         : t("starPage.lockedBadge")}
                   </span>
                 </div>
               </CornerFrame>
-              {activeOpen && !viewingMission ? (
+              {activeOpen && viewingSphere ? (
                 <div className="flex items-center gap-4 p-4 lg:hidden">
-                  <V2TriangleSvg width={120} sphere={active} star={model.star} onPoint={onPoint} />
+                  <V2TriangleSvg width={120} sphere={active as SphereId} star={model.star} onPoint={onTrianglePoint} />
                   <div className="flex min-w-0 flex-col gap-1">
                     <span className="text-sm font-bold">{t("starPage.fragment")}</span>
                     <span className="text-xs leading-snug text-[#6B6461]">{t("starPage.tapTriangle")}</span>
@@ -797,83 +1014,66 @@ export function V3StarExperience({
                 </div>
               ) : null}
 
-              {activeOpen
-                ? openArcs.map((ar, i) => (
-                    <CornerFrame
-                      key={ar.id}
-                      id={ar.id}
-                      className="relative flex flex-col gap-5 overflow-visible p-[clamp(22px,3vw,36px)]"
-                      style={{ background: V3_CARD, scrollMarginTop: 90 }}
-                      arm={40}
-                    >
-                      <div className="relative flex items-center gap-5">
-                        <span
-                          className="flex shrink-0 items-center justify-center"
-                          style={{
-                            width: i === 0 ? 84 : 66,
-                            height: i === 0 ? 84 : 66,
-                            borderRadius: "50%",
-                            fontSize: i === 0 ? 44 : 32,
-                            color: V3_RED,
-                            border: `${i === 0 ? 1.5 : 1}px solid ${V3_GOLD}`,
-                            background: "rgba(255,255,255,.6)",
-                            fontFamily: V3_FONT_DISPLAY,
-                            lineHeight: 1
-                          }}
-                        >
-                          {ar.value}
-                        </span>
-                        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                          <span className="text-xs tracking-[0.18em]" style={{ color: V3_RED }}>
-                            {ar.roleUp}
-                          </span>
-                          <span
-                            className="text-[clamp(28px,2.8vw,38px)] uppercase leading-none tracking-[0.03em]"
-                            style={{ fontFamily: V3_FONT_DISPLAY }}
-                          >
-                            {ar.content?.title ?? t("points.arcana", { arcana, value: ar.value })}
-                          </span>
-                        </div>
-                      </div>
-                      {ar.content?.type === "structured" ? (
-                        <div className="relative grid grid-cols-[repeat(auto-fit,minmax(min(100%,260px),1fr))] gap-3.5">
-                          {ar.content.blocks.map((sb) => (
-                            <div
-                              key={sb.label}
-                              className="flex flex-col gap-2.5 px-5 py-5"
-                              style={{ background: "rgba(255,255,255,.55)", border: "1px solid rgba(185,147,83,.35)" }}
-                            >
-                              <div className="flex items-center gap-2.5">
-                                <span className="w-5 text-[22px]" style={{ color: V3_RED, fontFamily: V3_FONT_DISPLAY }}>
-                                  {sb.mark}
-                                </span>
-                                <span className="text-[19px] uppercase tracking-[0.06em]" style={{ fontFamily: V3_FONT_DISPLAY }}>
-                                  {sb.label}
-                                </span>
-                              </div>
-                              <div className="text-base leading-[1.7] text-pretty" style={{ color: "#2E2A28" }}>
-                                {sb.text}
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      ) : (
-                        <div className="relative flex max-w-[720px] flex-col gap-3.5">
-                          {ar.content?.type === "plain" && ar.content.lead ? (
-                            <div className="text-[17px] leading-[1.8] text-pretty" style={{ color: "#2E2A28" }}>
-                              {ar.content.lead}
-                            </div>
-                          ) : null}
-                          {(ar.content?.type === "plain" ? ar.content.paragraphs : []).map((pp) => (
-                            <div key={pp.slice(0, 32)} className="text-[17px] leading-[1.8] text-pretty" style={{ color: "#2E2A28" }}>
-                              {pp}
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </CornerFrame>
-                  ))
-                : null}
+              {activeOpen && viewingSpirit ? (
+                <>
+                  <DecodeGroupHeading>{t("starPage.spiritGroupBirth")}</DecodeGroupHeading>
+                  {openBirthArcs.map((ar) => (
+                    <DecodeArcCard key={ar.id} ar={ar} highlight arcana={arcana} t={t} />
+                  ))}
+                  <DecodeGroupHeading>{t("starPage.spiritGroupLower")}</DecodeGroupHeading>
+                  {openLowerArcs.map((ar) => (
+                    <DecodeArcCard key={ar.id} ar={ar} arcana={arcana} t={t} />
+                  ))}
+                </>
+              ) : activeOpen ? (
+                openArcs.map((ar, i) => <DecodeArcCard key={ar.id} ar={ar} highlight={i === 0} arcana={arcana} t={t} />)
+              ) : null}
+
+              {viewingFatal && lockedArcs.length > 0 ? (
+                <div
+                  id="unlock-rest"
+                  className="relative flex flex-col gap-4 overflow-hidden p-[clamp(16px,3vw,36px)]"
+                  style={{ border: "1.5px solid #B99353", color: V3_INK, background: V3_CARD, scrollMarginTop: 90 }}
+                >
+                  <span className="text-xs font-bold tracking-[0.16em] text-[#B99353]">{t("starPage.fatalError")}</span>
+                  <span className="text-base leading-relaxed text-[#5B5566]">{t("starPage.fatalUnlockLead")}</span>
+                  <div className="flex flex-wrap gap-2">
+                    {lockedArcs.map((ar) => (
+                      <span
+                        key={ar.id}
+                        className="flex items-center gap-2 border border-[rgba(26,26,26,.12)] px-3 py-2 text-sm"
+                        style={{ color: V3_INK }}
+                      >
+                        <V2LockIcon />
+                        {t("points.arcana", { arcana, value: ar.value })} · {ar.role}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+
+              {viewingAncestral && lockedArcs.length > 0 ? (
+                <div
+                  id="unlock-rest"
+                  className="relative flex flex-col gap-4 overflow-hidden p-[clamp(16px,3vw,36px)]"
+                  style={{ border: "1.5px solid #B99353", color: V3_INK, background: V3_CARD, scrollMarginTop: 90 }}
+                >
+                  <span className="text-xs font-bold tracking-[0.16em] text-[#B99353]">{t("starPage.ancestralPrograms")}</span>
+                  <span className="text-base leading-relaxed text-[#5B5566]">{t("starPage.ancestralUnlockLead")}</span>
+                  <div className="flex flex-wrap gap-2">
+                    {lockedArcs.map((ar) => (
+                      <span
+                        key={ar.id}
+                        className="flex items-center gap-2 border border-[rgba(26,26,26,.12)] px-3 py-2 text-sm"
+                        style={{ color: V3_INK }}
+                      >
+                        <V2LockIcon />
+                        {t("points.arcana", { arcana, value: ar.value })} · {ar.role}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
 
               {viewingPreview && lockedArcs.length > 0 ? (
                 <div
@@ -1019,11 +1219,11 @@ export function V3StarExperience({
 
       {mounted && panel
         ? createPortal(
-            <Overlay key={panel.type} side={panel.type === "point"} onClose={close}>
+            <Overlay key={panel.type} side={panel.type === "point" || panel.type === "ancestral" || panel.type === "fatal"} onClose={close}>
               <div className="mx-auto h-1 w-10 shrink-0 rounded-sm bg-[rgba(26,26,26,.2)] min-[900px]:hidden" />
               <div className="flex items-center justify-between gap-3">
                 <span className="text-xs font-bold tracking-[0.14em] text-[#6B6461]">
-                  {panel.type === "point"
+                  {panel.type === "point" || panel.type === "ancestral" || panel.type === "fatal"
                     ? t("points.pointEyebrow", { arcana, value: model.star.bridges[BRIDGES[panel.j]].value })
                     : panel.type === "offer"
                       ? t("offer.nextEyebrow", { n: model.order.indexOf(panel.k) + 1 })
@@ -1052,6 +1252,14 @@ export function V3StarExperience({
                   readings={readings}
                   onCtx={(s) => setPanel({ type: "point", j: panel.j, ctx: s })}
                 />
+              ) : null}
+
+              {panel.type === "ancestral" ? (
+                <AncestralPanel model={model} j={panel.j} ancestralReadings={ancestralReadings} t={t} />
+              ) : null}
+
+              {panel.type === "fatal" ? (
+                <FatalPanel model={model} j={panel.j} fatalReadings={fatalReadings} t={t} />
               ) : null}
 
               {panel.type === "offer" ? (
@@ -1311,6 +1519,151 @@ function Overlay({
   );
 }
 
+function DecodeGroupHeading({ children }: { children: React.ReactNode }) {
+  return (
+    <div
+      className="px-1 pt-2 text-[12px] tracking-[0.18em]"
+      style={{ color: V3_RED, fontFamily: V3_FONT_DISPLAY }}
+    >
+      {children}
+    </div>
+  );
+}
+
+function ContentsArcButton({
+  ar,
+  highlight,
+  arcana,
+  t,
+  onPick
+}: {
+  ar: ArcReading;
+  highlight?: boolean;
+  arcana: string;
+  t: ReturnType<typeof useTranslations>;
+  onPick: (id: string) => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={() => onPick(ar.locked ? "unlock-rest" : ar.id)}
+      className="flex items-center gap-3 rounded-[14px] px-2 py-2 text-left hover:bg-[#F6F3F3]"
+      style={{ color: V3_INK, background: "none", border: "none", cursor: "pointer" }}
+    >
+      <span
+        className="flex h-[34px] w-[34px] shrink-0 items-center justify-center text-[18px]"
+        style={{
+          borderRadius: "50%",
+          fontFamily: V3_FONT_DISPLAY,
+          color: highlight ? "#FFFFFF" : V3_RED,
+          background: highlight ? V3_RED : "transparent",
+          border: highlight ? "none" : `1px solid ${V3_GOLD}`,
+          boxSizing: "border-box",
+          opacity: ar.locked ? 0.55 : 1
+        }}
+      >
+        {ar.value}
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col gap-px">
+        <span className="text-sm font-bold">
+          {ar.locked
+            ? t("points.arcana", { arcana, value: ar.value })
+            : (ar.content?.title ?? t("points.arcana", { arcana, value: ar.value }))}
+        </span>
+        <span className="text-xs text-[#6B6461]">{ar.role}</span>
+      </span>
+      {ar.locked ? <V2LockIcon /> : null}
+    </button>
+  );
+}
+
+function DecodeArcCard({
+  ar,
+  highlight,
+  arcana,
+  t
+}: {
+  ar: ArcReading;
+  highlight?: boolean;
+  arcana: string;
+  t: ReturnType<typeof useTranslations>;
+}) {
+  return (
+    <CornerFrame
+      id={ar.id}
+      className="relative flex flex-col gap-5 overflow-visible p-[clamp(22px,3vw,36px)]"
+      style={{ background: V3_CARD, scrollMarginTop: 90 }}
+      arm={40}
+    >
+      <div className="relative flex items-center gap-5">
+        <span
+          className="flex shrink-0 items-center justify-center"
+          style={{
+            width: highlight ? 84 : 66,
+            height: highlight ? 84 : 66,
+            borderRadius: "50%",
+            fontSize: highlight ? 44 : 32,
+            color: V3_RED,
+            border: `${highlight ? 1.5 : 1}px solid ${V3_GOLD}`,
+            background: "rgba(255,255,255,.6)",
+            fontFamily: V3_FONT_DISPLAY,
+            lineHeight: 1
+          }}
+        >
+          {ar.value}
+        </span>
+        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <span className="text-xs tracking-[0.18em]" style={{ color: V3_RED }}>
+            {ar.roleUp}
+          </span>
+          <span
+            className="text-[clamp(28px,2.8vw,38px)] uppercase leading-none tracking-[0.03em]"
+            style={{ fontFamily: V3_FONT_DISPLAY }}
+          >
+            {ar.content?.title ?? t("points.arcana", { arcana, value: ar.value })}
+          </span>
+        </div>
+      </div>
+      {ar.content?.type === "structured" ? (
+        <div className="relative grid grid-cols-[repeat(auto-fit,minmax(min(100%,260px),1fr))] gap-3.5">
+          {ar.content.blocks.map((sb) => (
+            <div
+              key={sb.label}
+              className="flex flex-col gap-2.5 px-5 py-5"
+              style={{ background: "rgba(255,255,255,.55)", border: "1px solid rgba(185,147,83,.35)" }}
+            >
+              <div className="flex items-center gap-2.5">
+                <span className="w-5 text-[22px]" style={{ color: V3_RED, fontFamily: V3_FONT_DISPLAY }}>
+                  {sb.mark}
+                </span>
+                <span className="text-[19px] uppercase tracking-[0.06em]" style={{ fontFamily: V3_FONT_DISPLAY }}>
+                  {sb.label}
+                </span>
+              </div>
+              <div className="text-base leading-[1.7] text-pretty" style={{ color: "#2E2A28" }}>
+                {sb.text}
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="relative flex max-w-[720px] flex-col gap-3.5">
+          {ar.content?.type === "plain" && ar.content.lead ? (
+            <div className="text-[17px] leading-[1.8] text-pretty" style={{ color: "#2E2A28" }}>
+              {ar.content.lead}
+            </div>
+          ) : null}
+          {(ar.content?.type === "plain" ? ar.content.paragraphs : []).map((pp) => (
+            <div key={pp.slice(0, 32)} className="text-[17px] leading-[1.8] text-pretty" style={{ color: "#2E2A28" }}>
+              {pp}
+            </div>
+          ))}
+        </div>
+      )}
+    </CornerFrame>
+  );
+}
+
 function PointPanel({
   model,
   j,
@@ -1388,6 +1741,105 @@ function PointPanel({
       <div className="rounded-none bg-[#F6F3F3] px-4 py-3.5 text-[13px] leading-relaxed text-[#6E6878]">
         {unlocked.has(other) ? t("points.samePoint", { name: model.spheres[other].name }) : t("points.samePointLocked", { name: model.spheres[other].name })}
       </div>
+    </>
+  );
+}
+
+function AncestralPanel({
+  model,
+  j,
+  ancestralReadings,
+  t
+}: {
+  model: StarPageModel;
+  j: number;
+  ancestralReadings: ArcReading[];
+  t: ReturnType<typeof useTranslations>;
+}) {
+  const bridge = BRIDGES[j];
+  const value = model.star.bridges[bridge].value;
+  const ks = model.star.bridges[bridge].spheres;
+  const ar = ancestralReadings.find((a) => a.point === bridge);
+  const content = ar?.content ?? null;
+  return (
+    <>
+      <div className="flex items-center gap-4">
+        <span className="flex h-[60px] w-[60px] shrink-0 items-center justify-center rounded-none bg-[#B99353] text-[22px] font-extrabold" style={{ color: V3_INK }}>
+          {value}
+        </span>
+        <span className="font-[Forum,serif] text-[28px] font-medium leading-tight">{t("points.ancestral")}</span>
+      </div>
+      {ks.length === 2 ? (
+        <div className="text-[17px] font-bold leading-snug">
+          {t("points.leadInAncestral", { a: model.spheres[ks[0]].name, b: model.spheres[ks[1]].name })}
+        </div>
+      ) : null}
+      {content?.type === "plain" ? (
+        <>
+          {content.lead ? <div className="text-pretty text-base leading-[1.75] text-[#5B5566]">{content.lead}</div> : null}
+          {content.paragraphs.map((p) => (
+            <div key={p.slice(0, 16)} className="text-pretty text-base leading-[1.75] text-[#5B5566]">
+              {p}
+            </div>
+          ))}
+        </>
+      ) : content?.type === "structured" ? (
+        content.blocks.map((sb) => (
+          <div key={sb.label} className="flex flex-col gap-2 rounded-none border border-[rgba(26,26,26,.08)] bg-white px-4 py-3">
+            <span className="text-sm font-bold">
+              {sb.mark} {sb.label}
+            </span>
+            <span className="text-pretty text-base leading-[1.75] text-[#5B5566]">{sb.text}</span>
+          </div>
+        ))
+      ) : null}
+    </>
+  );
+}
+
+function FatalPanel({
+  model,
+  j,
+  fatalReadings,
+  t
+}: {
+  model: StarPageModel;
+  j: number;
+  fatalReadings: ArcReading[];
+  t: ReturnType<typeof useTranslations>;
+}) {
+  const bridge = BRIDGES[j];
+  const value = model.star.bridges[bridge].value;
+  const ar = fatalReadings.find((a) => a.point === bridge);
+  const content = ar?.content ?? null;
+  return (
+    <>
+      <div className="flex items-center gap-4">
+        <span className="flex h-[60px] w-[60px] shrink-0 items-center justify-center rounded-none bg-[#E12020] text-[22px] font-extrabold text-white">
+          {value}
+        </span>
+        <span className="font-[Forum,serif] text-[28px] font-medium leading-tight">{t("points.fatal")}</span>
+      </div>
+      <div className="text-[17px] font-bold leading-snug">{t("points.leadInFatal")}</div>
+      {content?.type === "plain" ? (
+        <>
+          {content.lead ? <div className="text-pretty text-base leading-[1.75] text-[#5B5566]">{content.lead}</div> : null}
+          {content.paragraphs.map((p) => (
+            <div key={p.slice(0, 16)} className="text-pretty text-base leading-[1.75] text-[#5B5566]">
+              {p}
+            </div>
+          ))}
+        </>
+      ) : content?.type === "structured" ? (
+        content.blocks.map((sb) => (
+          <div key={sb.label} className="flex flex-col gap-2 rounded-none border border-[rgba(26,26,26,.08)] bg-white px-4 py-3">
+            <span className="text-sm font-bold">
+              {sb.mark} {sb.label}
+            </span>
+            <span className="text-pretty text-base leading-[1.75] text-[#5B5566]">{sb.text}</span>
+          </div>
+        ))
+      ) : null}
     </>
   );
 }

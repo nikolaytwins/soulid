@@ -13,6 +13,29 @@ export type CoreId = SphereId | "soulMission";
 export const BRIDGE_IDS = ["p12", "p23", "p34", "p45", "p51"] as const;
 export type BridgeId = (typeof BRIDGE_IDS)[number];
 
+/** Inner-pentagon vertices that are ancestral programs (all except the bottom fatal p45). */
+export const ANCESTRAL_BRIDGE_IDS = ["p12", "p23", "p34", "p51"] as const;
+export type AncestralBridgeId = (typeof ANCESTRAL_BRIDGE_IDS)[number];
+
+/** Content namespace for ancestral-program readings — one text per bridge, not per sphere. */
+export const ANCESTRAL_CONTENT_SPHERE = "ancestralPrograms" as const;
+
+export function isAncestralBridgeId(id: string): id is AncestralBridgeId {
+  return (ANCESTRAL_BRIDGE_IDS as readonly string[]).includes(id);
+}
+
+/** Bottom inner-pentagon vertex — dedicated fatal-error readings, not duplicated on spheres. */
+export const FATAL_BRIDGE_ID = "p45" as const;
+export const FATAL_CONTENT_SPHERE = "fatalError" as const;
+
+/** Expert-written hover explanation for ancestral / fatal sections (not an arcana reading). */
+export const HOVER_INTRO_POINT = "hoverIntro" as const;
+export const HOVER_INTRO_ARCANA = 0;
+
+export function isFatalBridgeId(id: string): id is typeof FATAL_BRIDGE_ID {
+  return id === FATAL_BRIDGE_ID;
+}
+
 export const SPHERE_POINT_IDS = [
   "apex",
   "leftBase",
@@ -132,6 +155,56 @@ export function sphereSlotKind(sphere: SphereId, point: SpherePointId): PointKin
     return BRIDGE_KIND[point === "leftBase" ? leftId : rightId];
   }
   return "ancestral_program";
+}
+
+/** Five non-apex points of the spirituality triangle (own subdivision, separate from birth month). */
+export const SPIRIT_LOWER_POINTS = [
+  "leftBase",
+  "rightBase",
+  "innerLeft",
+  "innerRight",
+  "innerBottom"
+] as const satisfies readonly SpherePointId[];
+
+/** Sphere decode / admin slots: skip ancestral/fatal bases — those have their own sections. */
+export function sphereContentPoints(sphere: SphereId): SpherePointId[] {
+  if (sphere === "spirituality") return [...SPHERE_POINT_IDS];
+  return SPHERE_POINT_IDS.filter((point) => {
+    const kind = sphereSlotKind(sphere, point);
+    return kind !== "ancestral_program" && kind !== "fatal_error";
+  });
+}
+
+export const ANCESTRAL_BRIDGE_SPHERES: Record<AncestralBridgeId, [SphereId, SphereId]> = {
+  p12: ["personality", "spirituality"],
+  p23: ["spirituality", "money"],
+  p34: ["money", "relationships"],
+  p51: ["health", "personality"]
+};
+
+export function bridgePointOnSphere(sphere: SphereId, bridge: BridgeId): SpherePointId | null {
+  const [leftId, rightId] = SPHERE_META[sphere].neighbors;
+  if (leftId === bridge) return "leftBase";
+  if (rightId === bridge) return "rightBase";
+  return null;
+}
+
+export function ancestralLegacySlots(
+  bridge: AncestralBridgeId
+): Array<{ sphere: SphereId; point: SpherePointId }> {
+  return ANCESTRAL_BRIDGE_SPHERES[bridge].flatMap((sphere) => {
+    const point = bridgePointOnSphere(sphere, bridge);
+    return point ? [{ sphere, point }] : [];
+  });
+}
+
+export const FATAL_BRIDGE_SPHERES: [SphereId, SphereId] = ["relationships", "health"];
+
+export function fatalLegacySlots(): Array<{ sphere: SphereId; point: SpherePointId }> {
+  return FATAL_BRIDGE_SPHERES.flatMap((sphere) => {
+    const point = bridgePointOnSphere(sphere, FATAL_BRIDGE_ID);
+    return point ? [{ sphere, point }] : [];
+  });
 }
 
 /** Inner pentagon vertex index in the SVG (clockwise from between spirit/money). */

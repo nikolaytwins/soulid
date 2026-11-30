@@ -1,5 +1,12 @@
 import { prisma } from "@/lib/db";
-import { SPHERE_IDS, SPHERE_POINT_IDS } from "@/lib/engine";
+import {
+  ANCESTRAL_BRIDGE_IDS,
+  ANCESTRAL_CONTENT_SPHERE,
+  FATAL_BRIDGE_ID,
+  FATAL_CONTENT_SPHERE,
+  SPHERE_IDS,
+  sphereContentPoints
+} from "@/lib/engine";
 
 export type IngestSlot = {
   sphere: string;
@@ -67,26 +74,31 @@ export async function listIngestSlots(params: {
     existing.map((r) => [`${r.sphere}:${r.point}:${r.arcanaValue}:${r.locale}`, r] as const)
   );
 
+  const catalog: Array<{ sphere: string; point: string }> = [
+    ...SPHERE_IDS.flatMap((sphere) => sphereContentPoints(sphere).map((point) => ({ sphere, point }))),
+    { sphere: "soulMission", point: "apex" },
+    ...ANCESTRAL_BRIDGE_IDS.map((point) => ({ sphere: ANCESTRAL_CONTENT_SPHERE, point })),
+    { sphere: FATAL_CONTENT_SPHERE, point: FATAL_BRIDGE_ID }
+  ];
+
   const all: IngestSlot[] = [];
-  for (const sphere of SPHERE_IDS) {
-    for (const point of SPHERE_POINT_IDS) {
-      for (let arcanaValue = 1; arcanaValue <= 22; arcanaValue++) {
-        for (const locale of locales) {
-          const row = byKey.get(`${sphere}:${point}:${arcanaValue}:${locale}`) ?? null;
-          const fill = needsFill(params.fillMode, row);
-          if (params.onlyNeedsFill !== false && !fill) continue;
-          all.push({
-            sphere,
-            point,
-            arcanaValue,
-            locale,
-            id: row?.id ?? null,
-            origin: row?.origin ?? null,
-            isDemo: row?.isDemo ?? null,
-            title: row?.title ?? null,
-            needsFill: fill
-          });
-        }
+  for (const { sphere, point } of catalog) {
+    for (let arcanaValue = 1; arcanaValue <= 22; arcanaValue++) {
+      for (const locale of locales) {
+        const row = byKey.get(`${sphere}:${point}:${arcanaValue}:${locale}`) ?? null;
+        const fill = needsFill(params.fillMode, row);
+        if (params.onlyNeedsFill !== false && !fill) continue;
+        all.push({
+          sphere,
+          point,
+          arcanaValue,
+          locale,
+          id: row?.id ?? null,
+          origin: row?.origin ?? null,
+          isDemo: row?.isDemo ?? null,
+          title: row?.title ?? null,
+          needsFill: fill
+        });
       }
     }
   }
@@ -98,8 +110,17 @@ export async function listIngestSlots(params: {
 
 export function ingestCatalogMeta() {
   return {
-    spheres: [...SPHERE_IDS],
-    points: [...SPHERE_POINT_IDS],
+    spheres: [...SPHERE_IDS, "soulMission", ANCESTRAL_CONTENT_SPHERE, FATAL_CONTENT_SPHERE],
+    points: {
+      sphere: {
+        apex: "Main arcana of the sphere (spirituality apex = month of birth)",
+        innerLeft: "Inner left",
+        innerRight: "Inner right",
+        innerBottom: "Inner bottom"
+      },
+      ancestralPrograms: [...ANCESTRAL_BRIDGE_IDS],
+      fatalError: [FATAL_BRIDGE_ID]
+    },
     arcanaRange: { min: 1, max: 22 },
     locales: ["ru", "en", "ar"] as const,
     bodyFormat: {
@@ -108,11 +129,14 @@ export function ingestCatalogMeta() {
     },
     pointHints: {
       apex: "Main arcana of the sphere (spirituality apex = month of birth)",
-      leftBase: "Left pentagon vertex (fatal error only on health / p45)",
-      rightBase: "Right pentagon vertex (fatal error only on relationships / p45)",
       innerLeft: "Inner left",
       innerRight: "Inner right",
-      innerBottom: "Inner bottom"
+      innerBottom: "Inner bottom",
+      p12: "Ancestral program personality–spirituality",
+      p23: "Ancestral program spirituality–money",
+      p34: "Ancestral program money–relationships",
+      p51: "Ancestral program health–personality",
+      p45: "Fatal error — dedicated section, not duplicated on spheres"
     }
   };
 }

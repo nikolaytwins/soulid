@@ -4,7 +4,14 @@ import { calculateStar, calculateStarFromIso } from "./calculate";
 import { BOOK_FORMULA, formulaWorkbook, parseStarFormula } from "./formula";
 import { reductionChain } from "./reduce";
 import { collectNumberLocations, countDistinctValues, matchPatternRules } from "./patterns";
-import { SPHERE_IDS, sphereSlotKind } from "./types";
+import {
+  ANCESTRAL_BRIDGE_IDS,
+  ancestralLegacySlots,
+  fatalLegacySlots,
+  SPHERE_IDS,
+  sphereContentPoints,
+  sphereSlotKind
+} from "./types";
 
 describe("reduceToArcana", () => {
   it("keeps values 1–22", () => {
@@ -87,6 +94,30 @@ describe("calculateStar — book example 05.03.1992", () => {
   it("tags shared bridges with both neighbouring spheres", () => {
     expect(star.bridges.p12.spheres).toEqual(["personality", "spirituality"]);
     expect(star.bridges.p45.spheres).toEqual(["relationships", "health"]);
+  });
+
+  it("keeps ancestral programs as a dedicated section; spirituality still lists its full triangle", () => {
+    expect([...ANCESTRAL_BRIDGE_IDS]).toEqual(["p12", "p23", "p34", "p51"]);
+    expect(sphereContentPoints("personality")).toEqual(["apex", "innerLeft", "innerRight", "innerBottom"]);
+    expect(sphereContentPoints("spirituality")).toEqual([
+      "apex",
+      "leftBase",
+      "rightBase",
+      "innerLeft",
+      "innerRight",
+      "innerBottom"
+    ]);
+    expect(sphereContentPoints("money")).toEqual(["apex", "innerLeft", "innerRight", "innerBottom"]);
+    expect(sphereContentPoints("health")).toEqual(["apex", "innerLeft", "innerRight", "innerBottom"]);
+    expect(sphereContentPoints("relationships")).toEqual(["apex", "innerLeft", "innerRight", "innerBottom"]);
+    expect(fatalLegacySlots()).toEqual([
+      { sphere: "relationships", point: "rightBase" },
+      { sphere: "health", point: "leftBase" }
+    ]);
+    expect(ancestralLegacySlots("p12")).toEqual([
+      { sphere: "personality", point: "rightBase" },
+      { sphere: "spirituality", point: "leftBase" }
+    ]);
   });
 
   it("marks only the bottom inner vertex (p45) as fatal error; inners stay ordinary", () => {

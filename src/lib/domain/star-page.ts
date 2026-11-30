@@ -1,9 +1,20 @@
 import { prisma } from "@/lib/db";
-import { calculateStarFromIso, SPHERE_IDS, sphereSlotKind, type SphereId, type StarResult } from "@/lib/engine";
+import {
+  ANCESTRAL_BRIDGE_IDS,
+  ANCESTRAL_BRIDGE_SPHERES,
+  FATAL_BRIDGE_ID,
+  calculateStarFromIso,
+  SPHERE_IDS,
+  sphereSlotKind,
+  type AncestralBridgeId,
+  type SphereId,
+  type StarResult
+} from "@/lib/engine";
 import {
   ensureFreeEntitlements,
   getUnlockOrder,
   getUnlockedSpheres,
+  isAncestralReadable,
   isPointReadable,
   nextPurchasable
 } from "@/lib/domain/access";
@@ -16,7 +27,7 @@ import {
   productName,
   RECOMMENDATION_SKU
 } from "@/lib/domain/catalog";
-import { getInterpretation, type ContentBlock } from "@/lib/domain/content";
+import { getAncestralInterpretation, getFatalInterpretation, getInterpretation, type ContentBlock } from "@/lib/domain/content";
 import { formatDob } from "@/lib/domain/dob";
 import { defaultSavedCard, type PublicSavedCard } from "@/lib/payments/saved";
 
@@ -243,31 +254,44 @@ export async function loadSphereArcs(
   star: StarResult,
   sphere: SphereId,
   locale: string,
-  labels: { ancestral: string; fatal: string; apex: string; inner: string; birthMonth: string },
+  labels: {
+    ancestral: string;
+    fatal: string;
+    apex: string;
+    inner: string;
+    birthMonth: string;
+    triangleLeft: string;
+    triangleRight: string;
+  },
   fullyUnlocked: ReadonlySet<string>
 ): Promise<ArcReading[]> {
   const t = star.spheres[sphere];
-  const baseRole = (point: "leftBase" | "rightBase") =>
-    sphereSlotKind(sphere, point) === "fatal_error" ? labels.fatal : labels.ancestral;
   const apexRole = sphereSlotKind(sphere, "apex") === "birth_month" ? labels.birthMonth : labels.apex;
   const items: { point: string; value: number; role: string; kind: string }[] = [
-    { point: "apex", value: t.apex.value, role: apexRole, kind: sphereSlotKind(sphere, "apex") },
-    {
-      point: "leftBase",
-      value: t.leftBase.value,
-      role: baseRole("leftBase"),
-      kind: sphereSlotKind(sphere, "leftBase")
-    },
-    {
-      point: "rightBase",
-      value: t.rightBase.value,
-      role: baseRole("rightBase"),
-      kind: sphereSlotKind(sphere, "rightBase")
-    },
+    { point: "apex", value: t.apex.value, role: apexRole, kind: sphereSlotKind(sphere, "apex") }
+  ];
+  for (const point of ["leftBase", "rightBase"] as const) {
+    const kind = sphereSlotKind(sphere, point);
+    if (kind === "fatal_error") continue;
+    if (kind === "ancestral_program" && sphere !== "spirituality") continue;
+    const role =
+      sphere === "spirituality"
+        ? point === "leftBase"
+          ? labels.triangleLeft
+          : labels.triangleRight
+        : labels.ancestral;
+    items.push({
+      point,
+      value: t[point].value,
+      role,
+      kind
+    });
+  }
+  items.push(
     { point: "innerLeft", value: t.innerLeft.value, role: labels.inner, kind: "inner" },
     { point: "innerRight", value: t.innerRight.value, role: labels.inner, kind: "inner" },
     { point: "innerBottom", value: t.innerBottom.value, role: labels.inner, kind: "inner" }
-  ];
+  );
   const out: ArcReading[] = [];
   for (const it of items) {
     const locked = !isPointReadable(sphere, it.point, fullyUnlocked);
@@ -285,4 +309,60 @@ export async function loadSphereArcs(
     });
   }
   return out;
+}
+
+export function ancestralPairLabel(
+  bridge: AncestralBridgeId,
+  sphereNames: Record<SphereId, string>
+): string {
+  const [a, b] = ANCESTRAL_BRIDGE_SPHERES[bridge];
+  return `${sphereNames[a]} — ${sphereNames[b]}`;
+}
+
+export async function loadAncestralArcs(
+  star: StarResult,
+  locale: string,
+  labels: { ancestral: string },
+  fullyUnlocked: ReadonlySet<string>,
+  sphereNames: Record<SphereId, string>
+): Promise<ArcReading[]> {
+  const out: ArcReading[] = [];
+  for (const bridge of ANCESTRAL_BRIDGE_IDS) {
+    const point = star.bridges[bridge];
+    const pair = ancestralPairLabel(bridge, sphereNames);
+    const locked = !isAncestralReadable(point.spheres, fullyUnlocked);
+    const content = locked ? null : await getAncestralInterpretation({ bridge, value: point.value, locale });
+    out.push({
+      id: `arc-ancestral-${bridge}`,
+      point: bridge,
+      value: point.value,
+      role: pair,
+      roleUp: locale === "ar" ? labels.ancestral : labels.ancestral.toUpperCase(),
+      content,
+      locked
+    });
+  }
+  return out;
+}
+
+export async function loadFatalArcs(
+  star: StarResult,
+  locale: string,
+  labels: { fatal: string },
+  fullyUnlocked: ReadonlySet<string>
+): Promise<ArcReading[]> {
+  const point = star.bridges[FATAL_BRIDGE_ID];
+  const locked = !isAncestralReadable(point.spheres, fullyUnlocked);
+  const content = locked ? null : await getFatalInterpretation({ value: point.value, locale });
+  return [
+    {
+      id: `arc-fatal-${FATAL_BRIDGE_ID}`,
+      point: FATAL_BRIDGE_ID,
+      value: point.value,
+      role: labels.fatal,
+      roleUp: locale === "ar" ? labels.fatal : labels.fatal.toUpperCase(),
+      content,
+      locked
+    }
+  ];
 }

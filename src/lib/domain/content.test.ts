@@ -1,0 +1,36 @@
+import { describe, expect, it } from "vitest";
+import { contentParagraphs, isMeaningfulContent, type ContentBlock } from "./content";
+
+describe("hover intro content", () => {
+  it("treats empty demo slots as missing", () => {
+    const empty: ContentBlock = { type: "plain", title: "", paragraphs: [""], isDemo: true };
+    expect(isMeaningfulContent(empty)).toBe(false);
+    expect(isMeaningfulContent(null)).toBe(false);
+  });
+
+  it("accepts a title-only or body-only explanation", () => {
+    expect(
+      isMeaningfulContent({ type: "plain", title: "Родовая программа", paragraphs: [""], isDemo: false })
+    ).toBe(true);
+    expect(
+      isMeaningfulContent({
+        type: "plain",
+        title: "",
+        paragraphs: ["Это родовая программа: узор семьи, который повторяется."],
+        isDemo: false
+      })
+    ).toBe(true);
+  });
+
+  it("flattens paragraphs for the hover card", () => {
+    expect(
+      contentParagraphs({
+        type: "plain",
+        title: "Роковая ошибка",
+        lead: "Коротко.",
+        paragraphs: ["Вот что это такое."],
+        isDemo: false
+      })
+    ).toEqual(["Коротко.", "Вот что это такое."]);
+  });
+});
