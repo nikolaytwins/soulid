@@ -1,19 +1,28 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
-import { Link, usePathname } from "@/i18n/routing";
+import { Link, usePathname, useRouter } from "@/i18n/routing";
 import { LtrText } from "@/components/ui/LtrText";
 import { NewStarDialog } from "./NewStarDialog";
+import { deleteStarAction } from "@/app/[locale]/account/actions";
 import type { NavStar } from "@/lib/domain/nav-stars";
 import { V3_FAINT, V3_INK, V3_GOLD } from "@/lib/v3";
 
 export function StarsMenu({ stars }: { stars: NavStar[] }) {
   const t = useTranslations("nav");
+  const ta = useTranslations("account");
   const pathname = usePathname();
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [create, setCreate] = useState(false);
+  const [pending, start] = useTransition();
+  const [items, setItems] = useState(stars);
   const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setItems(stars);
+  }, [stars]);
 
   useEffect(() => {
     function onDoc(e: PointerEvent) {
@@ -22,6 +31,25 @@ export function StarsMenu({ stars }: { stars: NavStar[] }) {
     document.addEventListener("pointerdown", onDoc);
     return () => document.removeEventListener("pointerdown", onDoc);
   }, []);
+
+  function removeStar(star: NavStar) {
+    if (!window.confirm(ta("confirmDeleteStar", { name: star.label }))) return;
+    const data = new FormData();
+    data.set("id", star.id);
+    start(async () => {
+      const res = await deleteStarAction(data);
+      if (!res.ok) return;
+      setItems((prev) => prev.filter((s) => s.id !== star.id));
+      const onDeleted = pathname.includes(`/star/${star.id}`);
+      setOpen(false);
+      if (onDeleted) {
+        router.replace("/account");
+        router.refresh();
+        return;
+      }
+      router.refresh();
+    });
+  }
 
   return (
     <div className="relative" ref={ref}>
@@ -45,33 +73,57 @@ export function StarsMenu({ stars }: { stars: NavStar[] }) {
       {open ? (
         <div
           role="menu"
-          className="absolute end-0 z-30 mt-2 w-[min(260px,calc(100vw-16px))] bg-white p-2 shadow-[0_20px_50px_rgba(26,26,26,.12)]"
+          className="absolute end-0 z-30 mt-2 w-[min(280px,calc(100vw-16px))] bg-white p-2 shadow-[0_20px_50px_rgba(26,26,26,.12)]"
         >
-          {stars.length ? (
-            <div className="mb-1.5 max-h-[240px] overflow-y-auto">
-              {stars.map((s) => {
+          {items.length ? (
+            <div className="mb-1.5 max-h-[280px] overflow-y-auto">
+              {items.map((s) => {
                 const href = `/star/${s.id}`;
                 const on = pathname === href || pathname.endsWith(`/star/${s.id}`);
                 return (
-                  <Link
+                  <div
                     key={s.id}
-                    href={href}
-                    role="menuitem"
-                    onClick={() => setOpen(false)}
-                    className="flex items-center justify-between gap-2 px-3 py-2.5 text-sm no-underline"
-                    style={{
-                      background: on ? V3_INK : "transparent",
-                      color: on ? "#FFFFFF" : V3_INK,
-                      fontWeight: on ? 600 : 400
-                    }}
+                    className="flex items-stretch gap-0.5"
+                    style={{ background: on ? V3_INK : "transparent" }}
                   >
-                    <span className="truncate">{s.label}</span>
-                    {s.label !== s.date ? (
-                      <LtrText className={`shrink-0 text-[11px] ${on ? "text-white/70" : "text-[#6B6461]"}`}>
-                        {s.date}
-                      </LtrText>
-                    ) : null}
-                  </Link>
+                    <Link
+                      href={href}
+                      role="menuitem"
+                      onClick={() => setOpen(false)}
+                      className="flex min-w-0 flex-1 items-center justify-between gap-2 px-3 py-2.5 text-sm no-underline"
+                      style={{
+                        color: on ? "#FFFFFF" : V3_INK,
+                        fontWeight: on ? 600 : 400
+                      }}
+                    >
+                      <span className="truncate">{s.label}</span>
+                      {s.label !== s.date ? (
+                        <LtrText className={`shrink-0 text-[11px] ${on ? "text-white/70" : "text-[#6B6461]"}`}>
+                          {s.date}
+                        </LtrText>
+                      ) : null}
+                    </Link>
+                    <button
+                      type="button"
+                      aria-label={ta("deleteStar")}
+                      title={ta("deleteStar")}
+                      disabled={pending}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        removeStar(s);
+                      }}
+                      className="flex w-10 shrink-0 items-center justify-center text-lg leading-none"
+                      style={{
+                        color: on ? "rgba(255,255,255,.72)" : "#A4472F",
+                        background: "transparent",
+                        border: "none",
+                        cursor: pending ? "wait" : "pointer"
+                      }}
+                    >
+                      ×
+                    </button>
+                  </div>
                 );
               })}
             </div>

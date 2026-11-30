@@ -521,47 +521,79 @@ export function V3Cabinet({
           {stars.map((s) => {
             const on = s.id === cur?.id;
             return (
-              <button
+              <div
                 key={s.id}
-                type="button"
-                onClick={() => {
-                  setSelectedId(s.id);
-                  window.scrollTo({ top: 0, behavior: "smooth" });
-                }}
-                className="flex flex-col items-start gap-4 rounded-none bg-white p-6 text-left"
+                className="relative flex flex-col items-start gap-4 rounded-none bg-white p-6 text-left"
                 style={{
                   color: V3_INK,
                   outline: on ? `1.5px solid ${V3_GOLD}` : "1.5px solid transparent",
                   boxShadow: on ? "0 12px 30px rgba(43,26,51,.10)" : "none"
                 }}
               >
-                <div className="flex w-full justify-center py-1">
-                  <V2MiniStar
-                    zones={s.unlocked.map((id) => ZONE_TO_SPHERE.indexOf(id)).filter((z) => z >= 0)}
-                    size={72}
-                    center={s.unlockedCount >= 5}
-                  />
-                </div>
-                <div className="flex flex-col items-start gap-1">
-                  <span className="text-[11px] font-bold tracking-[0.16em] text-[#B99353]">{relEyebrow(s.relation, t)}</span>
-                  <span className="font-[Forum,serif] text-[26px] font-medium leading-[1.05]">{s.name}</span>
-                  <span className="text-[13px] text-[#6B6461]">
-                    <LtrText>{s.date}</LtrText>
-                  </span>
-                </div>
-                <div className="grid w-full grid-cols-5 gap-1">
-                  {order.map((id, i) => (
-                    <span
-                      key={id}
-                      className="h-1 rounded-none"
-                      style={{ background: i < s.unlockedCount ? SPHERE_TINT[id].a2 : "#E8E2EC" }}
+                <button
+                  type="button"
+                  aria-label={t("deleteStar")}
+                  title={t("deleteStar")}
+                  disabled={pending}
+                  onClick={() => {
+                    if (!window.confirm(t("confirmDeleteStar", { name: s.name }))) return;
+                    const data = new FormData();
+                    data.set("id", s.id);
+                    start(async () => {
+                      const res = await deleteStarAction(data);
+                      if (!res.ok) {
+                        setErr(t("errGeneric"));
+                        return;
+                      }
+                      flash(t("toastDeleted", { name: s.name }));
+                      if (selectedId === s.id) {
+                        setSelectedId(stars.find((x) => x.id !== s.id)?.id ?? null);
+                      }
+                      router.refresh();
+                    });
+                  }}
+                  className="absolute end-3 top-3 flex h-9 w-9 items-center justify-center text-xl leading-none"
+                  style={{ color: "#A4472F", background: "#F6F3F3", border: "none", cursor: pending ? "wait" : "pointer" }}
+                >
+                  ×
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedId(s.id);
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }}
+                  className="flex w-full flex-col items-start gap-4 bg-transparent p-0 text-left"
+                  style={{ color: V3_INK, border: "none", cursor: "pointer" }}
+                >
+                  <div className="flex w-full justify-center py-1">
+                    <V2MiniStar
+                      zones={s.unlocked.map((id) => ZONE_TO_SPHERE.indexOf(id)).filter((z) => z >= 0)}
+                      size={72}
+                      center={s.unlockedCount >= 5}
                     />
-                  ))}
-                </div>
-                <span className="text-xs text-[#6E6878]">
-                  {s.unlockedCount >= 5 ? t("cardDone") : t("cardProgress", { n: s.unlockedCount })}
-                </span>
-              </button>
+                  </div>
+                  <div className="flex flex-col items-start gap-1">
+                    <span className="text-[11px] font-bold tracking-[0.16em] text-[#B99353]">{relEyebrow(s.relation, t)}</span>
+                    <span className="font-[Forum,serif] text-[26px] font-medium leading-[1.05]">{s.name}</span>
+                    <span className="text-[13px] text-[#6B6461]">
+                      <LtrText>{s.date}</LtrText>
+                    </span>
+                  </div>
+                  <div className="grid w-full grid-cols-5 gap-1">
+                    {order.map((id, i) => (
+                      <span
+                        key={id}
+                        className="h-1 rounded-none"
+                        style={{ background: i < s.unlockedCount ? SPHERE_TINT[id].a2 : "#E8E2EC" }}
+                      />
+                    ))}
+                  </div>
+                  <span className="text-xs text-[#6E6878]">
+                    {s.unlockedCount >= 5 ? t("cardDone") : t("cardProgress", { n: s.unlockedCount })}
+                  </span>
+                </button>
+              </div>
             );
           })}
           <button

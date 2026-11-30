@@ -12,11 +12,12 @@ import { parseRelation, STAR_RELATIONS } from "@/lib/domain/relations";
 
 const LOCALES = ["ru", "en", "ar"] as const;
 
-function touch() {
+function touch(profileId?: string) {
   for (const locale of LOCALES) {
     revalidatePath(`/${locale}/account`);
-    revalidatePath(`/${locale}/account`);
+    if (profileId) revalidatePath(`/${locale}/star/${profileId}`);
   }
+  revalidatePath("/", "layout");
   revalidatePath("/account");
 }
 
@@ -95,7 +96,7 @@ export async function deleteStarAction(form: FormData) {
   const profile = await prisma.birthProfile.findFirst({ where: { id, userId: user.id } });
   if (!profile) return { ok: false as const, error: "missing" };
   await prisma.birthProfile.delete({ where: { id: profile.id } });
-  touch();
+  touch(profile.id);
   return { ok: true as const };
 }
 
