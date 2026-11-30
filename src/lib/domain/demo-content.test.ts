@@ -39,26 +39,26 @@ describe("demo placeholders follow the actual point type", () => {
     expect(JSON.parse(money.body).blocks).toHaveLength(4);
   });
 
-  it("marks left base ancestral and right base fatal in every sphere; bottom inner stays ordinary", () => {
+  it("marks left base fatal and right base ancestral in every sphere; bottom inner stays ordinary", () => {
     for (const sphere of SPHERE_IDS) {
-      expect(demoPointKind(sphere, "leftBase")).toBe("ancestral_program");
-      expect(demoPointKind(sphere, "rightBase")).toBe("fatal_error");
+      expect(demoPointKind(sphere, "leftBase")).toBe("fatal_error");
+      expect(demoPointKind(sphere, "rightBase")).toBe("ancestral_program");
       expect(demoPointKind(sphere, "innerBottom")).toBe("past_life");
     }
 
     for (const locale of ["ru", "en", "ar"] as const) {
       for (const sphere of SPHERE_IDS) {
-        expect(demoPointLabel(sphere, "leftBase", locale)).toBe(ROLE.ancestral_program[locale]);
-        expect(demoPointLabel(sphere, "rightBase", locale)).toBe(ROLE.fatal_error[locale]);
+        expect(demoPointLabel(sphere, "leftBase", locale)).toBe(ROLE.fatal_error[locale]);
+        expect(demoPointLabel(sphere, "rightBase", locale)).toBe(ROLE.ancestral_program[locale]);
         expect(demoPointLabel(sphere, "innerBottom", locale)).toBe(ROLE.past_life[locale]);
 
         const left = buildDemoInterpretation({ sphere, point: "leftBase", value: 9, locale });
-        expect(left.body).toContain(ROLE.ancestral_program[locale]);
-        expect(left.body).not.toContain(ROLE.fatal_error[locale]);
+        expect(left.body).toContain(ROLE.fatal_error[locale]);
+        expect(left.body).not.toContain(ROLE.ancestral_program[locale]);
 
         const right = buildDemoInterpretation({ sphere, point: "rightBase", value: 9, locale });
-        expect(right.body).toContain(ROLE.fatal_error[locale]);
-        expect(right.body).not.toContain(ROLE.ancestral_program[locale]);
+        expect(right.body).toContain(ROLE.ancestral_program[locale]);
+        expect(right.body).not.toContain(ROLE.fatal_error[locale]);
       }
     }
   });

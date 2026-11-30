@@ -2,7 +2,8 @@ import { prisma } from "@/lib/db";
 import { getTranslations } from "next-intl/server";
 import { productName } from "@/lib/domain/catalog";
 import { UnlockOrder } from "./unlock-order";
-import { PriceRow } from "./price-row";
+import { PriceRow, accessFromProduct } from "./price-row";
+import { SphereCopyForm } from "./sphere-copy-form";
 
 export const dynamic = "force-dynamic";
 
@@ -19,10 +20,12 @@ export default async function AdminProducts({ params }: { params: Promise<{ loca
 
   const orderItems = rules.map((r) => {
     const product = spheres.find((p) => p.sphere === r.sphere);
+    const access = product ? accessFromProduct(product) : ("paid" as const);
     return {
       id: r.id,
       name: product ? label(product) : r.sphere,
-      free: product?.isFree ?? false
+      free: access === "free",
+      locked: access === "locked"
     };
   });
 
@@ -42,27 +45,58 @@ export default async function AdminProducts({ params }: { params: Promise<{ loca
       </section>
 
       <section>
-        <h2 className="font-[Forum,serif] text-2xl font-normal">{t("pricesTitle")}</h2>
-        <p className="mt-1 text-sm text-muted">{t("pricesHint")}</p>
+        <h2 className="font-[Forum,serif] text-2xl font-normal">{t("sphereCopyTitle")}</h2>
+        <p className="mt-1 max-w-2xl text-sm text-muted">{t("sphereCopyLead")}</p>
+        <div className="mt-4 flex flex-col gap-4">
+          {spheres.map((p) => (
+            <SphereCopyForm
+              key={p.id}
+              productId={p.id}
+              sphereKey={p.sphere ?? p.sku}
+              title={label(p)}
+              translations={p.translations.map((tr) => ({
+                locale: tr.locale,
+                name: tr.name,
+                description: tr.description
+              }))}
+            />
+          ))}
+        </div>
+      </section>
+
+      <section>
+        <h2 className="font-[Forum,serif] text-2xl font-normal">{t("accessTitle")}</h2>
+        <p className="mt-1 max-w-2xl text-sm text-muted">{t("accessLead")}</p>
         <div className="mt-4 flex flex-col gap-2">
           {spheres.map((p) => (
             <PriceRow
-              key={`${p.id}-${p.isFree}-${p.priceAmount}`}
+              key={`${p.id}-${p.isFree}-${p.isActive}-${p.priceAmount}-${p.priceAmountUsd}`}
               id={p.id}
               name={label(p)}
-              amount={Math.round(p.priceAmount / 100)}
-              isFree={p.isFree}
+              amountRub={Math.round(p.priceAmount / 100)}
+              amountUsd={Math.round((p.priceAmountUsd ?? 0) / 100)}
+              access={accessFromProduct(p)}
+              kind={p.kind}
               hint={p.sphere === "health" ? t("healthGiftHint") : undefined}
             />
           ))}
+        </div>
+      </section>
+
+      <section>
+        <h2 className="font-[Forum,serif] text-2xl font-normal">{t("pricesTitle")}</h2>
+        <p className="mt-1 text-sm text-muted">{t("pricesHint")}</p>
+        <div className="mt-4 flex flex-col gap-2">
           {bundles.map((p) => (
             <PriceRow
-              key={`${p.id}-${p.isFree}-${p.priceAmount}`}
+              key={`${p.id}-${p.isFree}-${p.priceAmount}-${p.priceAmountUsd}`}
               id={p.id}
               name={label(p)}
               hint={t("bundleHint")}
-              amount={Math.round(p.priceAmount / 100)}
-              isFree={p.isFree}
+              amountRub={Math.round(p.priceAmount / 100)}
+              amountUsd={Math.round((p.priceAmountUsd ?? 0) / 100)}
+              access={accessFromProduct(p)}
+              kind={p.kind}
             />
           ))}
         </div>

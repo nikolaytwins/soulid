@@ -3,10 +3,11 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { getTranslations } from "next-intl/server";
 import { formatDob } from "@/lib/domain/star-page";
-import { formatMoney, isIndividuallySold, productName } from "@/lib/domain/catalog";
+import { formatMoney, formatProductPrice, isIndividuallySold, productName } from "@/lib/domain/catalog";
 import { ensureFreeEntitlements, getUnlockOrder, nextPurchasable } from "@/lib/domain/access";
 import { parseRelation } from "@/lib/domain/relations";
 import { SPHERE_IDS, type SphereId, type StarResult } from "@/lib/engine";
+import { userHasPassword } from "@/lib/auth-ticket";
 import { V3Cabinet as Cabinet, type CabinetPurchase, type CabinetStarData } from "@/components/v3/Cabinet";
 import type { CabinetStarLabels } from "@/components/account/CabinetStar";
 import { listSavedCards } from "@/lib/payments/saved";
@@ -42,7 +43,7 @@ export default async function AccountPage({
   searchParams
 }: {
   params: Promise<{ locale: string }>;
-  searchParams: Promise<{ star?: string; paid?: string }>;
+  searchParams: Promise<{ star?: string; paid?: string; sheet?: string }>;
 }) {
   const { locale } = await params;
   const sp = await searchParams;
@@ -118,8 +119,8 @@ export default async function AccountPage({
       },
       nextSku: buyProduct && !buyProduct.isFree ? buyProduct.sku : buyProduct?.sku ?? null,
       nextName: nextProduct && isIndividuallySold(nextProduct) ? (next ? sphereNames[next] : "") : productName(bundle ?? { translations: [] }, locale)?.name ?? "",
-      nextPrice: buyProduct ? formatMoney(buyProduct.priceAmount, buyProduct.currency, locale) : "",
-      canDelete: relation !== "self" && refreshed.length > 1
+      nextPrice: buyProduct ? formatProductPrice(buyProduct, locale) : "",
+      canDelete: true
     };
   });
 
@@ -140,7 +141,8 @@ export default async function AccountPage({
         name: displayName,
         email: user.email,
         initials: initialsOf(displayName, user.email),
-        role: user.role
+        role: user.role,
+        hasPassword: userHasPassword(user.passwordHash)
       }}
       stars={stars}
       order={order}
@@ -150,6 +152,7 @@ export default async function AccountPage({
       savedCards={savedCards}
       initialStarId={sp.star && stars.some((s) => s.id === sp.star) ? sp.star : (stars[0]?.id ?? null)}
       paidToast={sp.paid === "1" ? t("toastPaid") : null}
+      initialSheet={sp.sheet === "profile" ? "profile" : null}
     />
   );
 }

@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/db";
-import type { SphereId } from "@/lib/engine";
+import type { SphereId, SpherePointId } from "@/lib/engine";
 import { SPHERE_IDS } from "@/lib/engine";
 import { entitlementIsReadable } from "@/lib/domain/access-gate";
 import { appendLedger } from "@/lib/ledger";
@@ -8,6 +8,16 @@ export { entitlementIsReadable } from "@/lib/domain/access-gate";
 
 export type AccessState = "open" | "next" | "locked";
 
+/** Free preview arcana on unpaid spheres (after the fully open first sphere). */
+export const FREE_PREVIEW_POINT: SpherePointId = "apex";
+
+export const STARTER_ENTITLEMENT_SOURCE = "starter";
+
+export function isPointReadable(sphere: SphereId, point: string, fullyUnlocked: ReadonlySet<string>): boolean {
+  if (fullyUnlocked.has(sphere)) return true;
+  return point === FREE_PREVIEW_POINT;
+}
+
 export async function getUnlockOrder(): Promise<SphereId[]> {
   const rules = await prisma.unlockRule.findMany({ orderBy: { sortOrder: "asc" } });
   if (rules.length === 0) return [...SPHERE_IDS];
@@ -15,7 +25,7 @@ export async function getUnlockOrder(): Promise<SphereId[]> {
 }
 
 export async function getUnlockedSpheres(profileId: string): Promise<Set<SphereId>> {
-  const [rows, free] = await Promise.all([
+  const [rows, free, order] = await Promise.all([
     prisma.entitlement.findMany({
       where: { profileId },
       include: { purchase: { select: { status: true, paidAt: true } } }
@@ -23,21 +33,42 @@ export async function getUnlockedSpheres(profileId: string): Promise<Set<SphereI
     prisma.product.findMany({
       where: { isFree: true, kind: "sphere", isActive: true, sphere: { not: null } },
       select: { sphere: true }
-    })
+    }),
+    getUnlockOrder()
   ]);
   const freeSpheres = new Set(free.map((p) => p.sphere).filter((s): s is string => Boolean(s)));
-  return new Set(
+  const unlocked = new Set(
     rows.filter((row) => entitlementIsReadable(row, freeSpheres)).map((row) => row.sphere as SphereId)
   );
+  // First sphere in the configured order is always fully open (guests + accounts).
+  const starter = order[0];
+  if (starter) unlocked.add(starter);
+  return unlocked;
 }
 
 export async function ensureFreeEntitlements(params: {
   userId: string | null;
   profileId: string;
 }): Promise<void> {
-  const free = await prisma.product.findMany({ where: { isFree: true, kind: "sphere", isActive: true } });
   if (!params.userId) {
     return;
+  }
+  const [free, order] = await Promise.all([
+    prisma.product.findMany({ where: { isFree: true, kind: "sphere", isActive: true } }),
+    getUnlockOrder()
+  ]);
+  const starter = order[0];
+  if (starter) {
+    await prisma.entitlement.upsert({
+      where: { profileId_sphere: { profileId: params.profileId, sphere: starter } },
+      update: {},
+      create: {
+        userId: params.userId,
+        profileId: params.profileId,
+        sphere: starter,
+        source: STARTER_ENTITLEMENT_SOURCE
+      }
+    });
   }
   for (const p of free) {
     if (!p.sphere) continue;

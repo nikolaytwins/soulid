@@ -32,6 +32,8 @@ export default async function AdminLayout({
     { href: "/admin/users", label: t("users") },
     { href: "/admin/purchases", label: t("purchases") },
     { href: "/admin/content", label: t("content") },
+    { href: "/admin/sessions", label: t("sessions") },
+    { href: "/admin/ingest", label: t("ingest") },
     ...(SHOW_COMBINATIONS ? [{ href: "/admin/patterns", label: t("patterns") }] : []),
     { href: "/admin/products", label: t("products") },
     { href: "/admin/formula", label: t("formula") }

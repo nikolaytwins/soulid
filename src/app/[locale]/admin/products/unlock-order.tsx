@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
+import { useTranslations } from "next-intl";
 import { reorderUnlocksAction } from "../actions";
 
-export type UnlockOrderItem = { id: string; name: string; free: boolean };
+export type UnlockOrderItem = { id: string; name: string; free: boolean; locked?: boolean };
 
 export function UnlockOrder({ items }: { items: UnlockOrderItem[] }) {
+  const t = useTranslations("admin");
   const [list, setList] = useState(items);
   const [dragId, setDragId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
@@ -72,8 +74,12 @@ export function UnlockOrder({ items }: { items: UnlockOrderItem[] }) {
           </span>
           <span className="flex-1 font-semibold">{item.name}</span>
           {item.free ? (
-            <span className="rounded-none bg-[#E3EBDD] px-2.5 py-1 text-xs font-semibold text-[#4B6B43]">Бесплатно</span>
-          ) : null}
+            <span className="rounded-none bg-[#E3EBDD] px-2.5 py-1 text-xs font-semibold text-[#4B6B43]">{t("accessFree")}</span>
+          ) : item.locked ? (
+            <span className="rounded-none bg-[#F1EBE4] px-2.5 py-1 text-xs font-semibold text-muted">{t("accessLocked")}</span>
+          ) : (
+            <span className="rounded-none bg-[rgba(185,147,83,.18)] px-2.5 py-1 text-xs font-semibold">{t("accessPaid")}</span>
+          )}
           <div className="flex gap-1">
             <button
               type="button"

@@ -11,6 +11,7 @@ import { adminGrantSphereAction } from "../../actions";
 import {
   sendUserPasswordLinkAction,
   setUserBlockedAction,
+  setUserRoleAction,
   updateUserEmailAction,
   updateUserNameAction,
   updateUserNoteAction
@@ -36,10 +37,15 @@ const NOTICES: Record<string, "ok" | "err"> = {
   ok_block: "ok",
   ok_unblock: "ok",
   ok_password: "ok",
+  ok_admin: "ok",
+  ok_user: "ok",
   err_email: "err",
   err_taken: "err",
   err_self: "err",
-  err_last_admin: "err"
+  err_self_role: "err",
+  err_last_admin: "err",
+  err_blocked_admin: "err",
+  err_not_found: "err"
 };
 
 export default async function AdminUserCard({
@@ -157,6 +163,25 @@ export default async function AdminUserCard({
               {t("sendPassword")}
             </button>
           </form>
+          {user.role === "admin" ? (
+            <ConfirmForm action={setUserRoleAction} message={t("confirmRevokeAdmin")}>
+              <input type="hidden" name="userId" value={user.id} />
+              <input type="hidden" name="locale" value={locale} />
+              <input type="hidden" name="role" value="user" />
+              <button className="rounded-none border border-[rgba(26,26,26,.15)] bg-[rgba(255,255,255,.72)] px-4 py-2.5 text-sm font-semibold">
+                {t("revokeAdmin")}
+              </button>
+            </ConfirmForm>
+          ) : (
+            <ConfirmForm action={setUserRoleAction} message={t("confirmGrantAdmin")}>
+              <input type="hidden" name="userId" value={user.id} />
+              <input type="hidden" name="locale" value={locale} />
+              <input type="hidden" name="role" value="admin" />
+              <button className="rounded-none bg-[#B99353] px-4 py-2.5 text-sm font-semibold text-[#1A1A1A]" disabled={blocked}>
+                {t("grantAdmin")}
+              </button>
+            </ConfirmForm>
+          )}
           <ConfirmForm
             action={setUserBlockedAction}
             message={blocked ? t("confirmUnblock") : t("confirmBlock")}
@@ -174,6 +199,7 @@ export default async function AdminUserCard({
           </ConfirmForm>
         </div>
         <p className="mt-3 text-xs text-faint">{t("blockHint")}</p>
+        <p className="mt-1 text-xs text-faint">{t("adminRoleHint")}</p>
       </section>
 
       <section>

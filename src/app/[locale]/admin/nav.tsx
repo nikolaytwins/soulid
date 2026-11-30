@@ -11,7 +11,7 @@ export function AdminNav({
 }) {
   const pathname = usePathname();
   return (
-    <div className={au.navBar}>
+    <div className={`${au.navBar} no-print`}>
       <div className="flex flex-wrap gap-2">
         {items.map((item) => {
           const active =

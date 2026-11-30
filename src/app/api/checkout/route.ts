@@ -11,7 +11,7 @@ import {
 } from "@/lib/domain/access";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { isIndividuallySold, productName } from "@/lib/domain/catalog";
+import { isIndividuallySold, productName, resolveProductMoney } from "@/lib/domain/catalog";
 import { rateLimit, clientIp } from "@/lib/rate-limit";
 import { analyticsFromCookies, trackEvent, newEventId } from "@/lib/analytics";
 import { appendLedger } from "@/lib/ledger";
@@ -85,8 +85,9 @@ export async function POST(req: Request) {
   }
 
   const eventId = newEventId();
-  const locale = session.user.locale ?? "ru";
+  const locale = session.user.locale ?? payer.locale ?? "ru";
   const name = productName(product, locale)?.name ?? product.sku;
+  const money = resolveProductMoney(product, locale);
   const origin = process.env.APP_URL ?? new URL(req.url).origin;
   const toAccount = parsed.data.returnTo === "account";
   const recQs = product.kind === "addon" ? "&rec=1" : "";
@@ -97,7 +98,7 @@ export async function POST(req: Request) {
     ? `${origin}/${locale}/account?canceled=1&star=${profile.id}`
     : `${origin}/${locale}/star/${profile.id}?canceled=1`;
 
-  if (product.isFree || product.priceAmount <= 0) {
+  if (product.isFree || money.amount <= 0) {
     const purchase = await prisma.purchase.create({
       data: {
         userId: session.user.id,
@@ -105,7 +106,7 @@ export async function POST(req: Request) {
         productId: product.id,
         status: "pending",
         amount: 0,
-        currency: product.currency,
+        currency: money.currency,
         provider: "free",
         idempotencyKey: randomUUID(),
         eventId,
@@ -126,7 +127,7 @@ export async function POST(req: Request) {
       purchaseId: purchase.id,
       sku: product.sku,
       amount: 0,
-      currency: product.currency,
+      currency: money.currency,
       provider: "free",
       summary: `Checkout ${product.sku}`
     });
@@ -143,8 +144,8 @@ export async function POST(req: Request) {
       profileId: profile.id,
       productId: product.id,
       status: "pending",
-      amount: product.priceAmount,
-      currency: product.currency,
+      amount: money.amount,
+      currency: money.currency,
       provider: process.env.PAYMENT_PROVIDER ?? "mock",
       idempotencyKey,
       eventId,
@@ -168,8 +169,8 @@ export async function POST(req: Request) {
   const item = {
     sku: product.sku,
     name,
-    amount: product.priceAmount,
-    currency: product.currency,
+    amount: money.amount,
+    currency: money.currency,
     sphere: product.sphere
   };
   const metadata = {
@@ -221,8 +222,8 @@ export async function POST(req: Request) {
         profileId: profile.id,
         purchaseId: purchase.id,
         sku: product.sku,
-        amount: product.priceAmount,
-        currency: product.currency,
+        amount: money.amount,
+        currency: money.currency,
         provider: provider.name,
         providerPaymentId: charged.id,
         summary: `Saved-card checkout ${product.sku}`
@@ -243,8 +244,8 @@ export async function POST(req: Request) {
         profileId: profile.id,
         purchaseId: purchase.id,
         sku: product.sku,
-        amount: product.priceAmount,
-        currency: product.currency,
+        amount: money.amount,
+        currency: money.currency,
         provider: provider.name,
         providerPaymentId: charged.id,
         summary: `Checkout ${product.sku}`
@@ -281,8 +282,8 @@ export async function POST(req: Request) {
     profileId: profile.id,
     purchaseId: purchase.id,
     sku: product.sku,
-    amount: product.priceAmount,
-    currency: product.currency,
+    amount: money.amount,
+    currency: money.currency,
     provider: checkout.provider,
     providerPaymentId: checkout.id,
     summary: `Checkout ${product.sku}`

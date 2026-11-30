@@ -1,48 +1,44 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/routing";
-import { signIn } from "next-auth/react";
 import { useParams, useSearchParams } from "next/navigation";
 import { safeNextPath } from "@/lib/safe-url";
 import { V3AuthCard } from "@/components/v3/AuthCard";
 import { V3_BTN_RED, V3_FONT_DISPLAY, V3_MUTED, V3_RED } from "@/lib/v3";
+import { registerAndSignInAction } from "./actions";
 
 function RegisterForm() {
   const t = useTranslations("auth");
   const locale = String(useParams().locale ?? "ru");
-  const next = safeNextPath(useSearchParams().get("next"), `/${locale}`);
+  const next = safeNextPath(useSearchParams().get("next"), `/${locale}/account`);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
-  const [pending, setPending] = useState(false);
+  const [pending, start] = useTransition();
   const field =
     "w-full border border-[rgba(26,26,26,.15)] bg-[rgba(255,255,255,.55)] px-4 py-3 text-sm text-[#1A1A1A]";
 
-  async function onSubmit(e: React.FormEvent) {
+  function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setPending(true);
     setError("");
-    const res = await fetch("/api/auth/register", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, email, password, locale })
+    start(async () => {
+      const res = await registerAndSignInAction({
+        name,
+        email: email.trim().toLowerCase(),
+        password,
+        locale,
+        next
+      });
+      // Successful sign-in throws a redirect — we only land here on failure.
+      if (!res.ok) {
+        setError(res.error === "exists" ? t("exists") : res.error === "login" ? t("invalid") : t("invalid"));
+        return;
+      }
+      window.location.href = next;
     });
-    const json = (await res.json()) as { ok?: boolean; error?: string };
-    if (!res.ok) {
-      setPending(false);
-      setError(json.error === "exists" ? t("exists") : t("invalid"));
-      return;
-    }
-    const login = await signIn("credentials", { email, password, redirect: false, callbackUrl: next });
-    setPending(false);
-    if (login?.error) {
-      window.location.href = `/${locale}/login?next=${encodeURIComponent(next)}`;
-      return;
-    }
-    window.location.href = next;
   }
 
   return (

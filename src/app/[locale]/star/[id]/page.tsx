@@ -33,11 +33,10 @@ export default async function StarPage({
     apex: t("apex", { arcana }),
     inner: t("inner", { arcana })
   };
+  const unlockedSet = new Set(model.unlocked);
   const readings = {} as Record<SphereId, ArcReading[]>;
   for (const sphere of SPHERE_IDS) {
-    readings[sphere] = model.unlocked.includes(sphere)
-      ? await loadSphereArcs(model.star, sphere, locale, labels)
-      : [];
+    readings[sphere] = await loadSphereArcs(model.star, sphere, locale, labels, unlockedSet);
   }
   const allOpen = model.unlocked.length >= 5;
   const missionContent = allOpen
@@ -56,7 +55,8 @@ export default async function StarPage({
         value: model.star.core.soulMission.value,
         role: soulLabel,
         roleUp: locale === "ar" ? soulLabel : soulLabel.toUpperCase(),
-        content: missionContent
+        content: missionContent,
+        locked: false
       }
     : null;
   const patterns = SHOW_COMBINATIONS ? await loadPatternReadings(model.star, locale, model.unlocked) : [];

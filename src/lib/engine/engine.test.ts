@@ -89,10 +89,10 @@ describe("calculateStar — book example 05.03.1992", () => {
     expect(star.bridges.p45.spheres).toEqual(["relationships", "health"]);
   });
 
-  it("marks left base ancestral and right base fatal in every sphere; inners stay ordinary", () => {
+  it("marks left base fatal and right base ancestral in every sphere; inners stay ordinary", () => {
     for (const id of SPHERE_IDS) {
-      expect(sphereSlotKind(id, "leftBase")).toBe("ancestral_program");
-      expect(sphereSlotKind(id, "rightBase")).toBe("fatal_error");
+      expect(sphereSlotKind(id, "leftBase")).toBe("fatal_error");
+      expect(sphereSlotKind(id, "rightBase")).toBe("ancestral_program");
       expect(sphereSlotKind(id, "apex")).toBe("apex");
       expect(sphereSlotKind(id, "innerLeft")).toBe("past_life");
       expect(sphereSlotKind(id, "innerRight")).toBe("past_life");

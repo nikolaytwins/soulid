@@ -3,7 +3,8 @@ import { z } from "zod";
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
-import { createAuthTicket, userHasPassword } from "@/lib/auth-ticket";
+import { createAuthTicket } from "@/lib/auth-ticket";
+import { decideIdentify } from "@/lib/auth-identify";
 import { isBlocked } from "@/lib/auth-password";
 import { ensureFreeEntitlements } from "@/lib/domain/access";
 import { rateLimit, clientIp } from "@/lib/rate-limit";
@@ -32,45 +33,39 @@ export async function POST(req: Request) {
 
   const jar = await cookies();
   const guest = jar.get("ss_guest")?.value ?? null;
-  const guestOwns = !profile.userId && !!guest && profile.guestKey === guest;
+  const guestOwnsProfile = !profile.userId && !!guest && profile.guestKey === guest;
 
-  let user = await prisma.user.findUnique({ where: { email } });
-  if (user && isBlocked(user)) {
+  const existing = await prisma.user.findUnique({ where: { email } });
+  if (existing && isBlocked(existing)) {
     return NextResponse.json({ error: "blocked" }, { status: 403 });
   }
-  if (user && userHasPassword(user.passwordHash)) {
+
+  const decision = decideIdentify({
+    userExists: Boolean(existing),
+    guestOwnsProfile
+  });
+
+  if (decision === "needs_password") {
     return NextResponse.json({ status: "needs_password" as const, email });
   }
-
-  if (!user) {
-    if (profile.userId && !guestOwns) {
-      return NextResponse.json({ error: "forbidden" }, { status: 403 });
-    }
-    user = await prisma.user.create({
-      data: {
-        email,
-        passwordHash: "",
-        name: email.split("@")[0],
-        locale: parsed.data.locale ?? profile.locale ?? "ru"
-      }
-    });
-  } else {
-    const canSoft =
-      profile.userId === user.id || guestOwns || (!profile.userId && !profile.guestKey);
-    if (!canSoft) {
-      return NextResponse.json({ status: "needs_password" as const, email });
-    }
-  }
-
-  if (!profile.userId) {
-    await prisma.birthProfile.update({
-      where: { id: profile.id },
-      data: { userId: user.id, guestKey: null }
-    });
-  } else if (profile.userId !== user.id) {
+  if (decision === "forbidden") {
     return NextResponse.json({ error: "forbidden" }, { status: 403 });
   }
 
+  // New email + this browser owns the guest star → create user and soft-login once.
+  const user = await prisma.user.create({
+    data: {
+      email,
+      passwordHash: "",
+      name: email.split("@")[0],
+      locale: parsed.data.locale ?? profile.locale ?? "ru"
+    }
+  });
+
+  await prisma.birthProfile.update({
+    where: { id: profile.id },
+    data: { userId: user.id, guestKey: null }
+  });
   if (guest) {
     await prisma.birthProfile.updateMany({
       where: { guestKey: guest, userId: null },
@@ -85,7 +80,7 @@ export async function POST(req: Request) {
     userId: user.id,
     profileId: profile.id,
     ...analytics,
-    payload: { newUser: !userHasPassword(user.passwordHash) }
+    payload: { newUser: true }
   }).catch((err) => console.error("identify analytics failed", err));
 
   return NextResponse.json({

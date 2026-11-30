@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import bcrypt from "bcryptjs";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { calculateStar } from "@/lib/engine";
@@ -91,11 +92,8 @@ export async function deleteStarAction(form: FormData) {
   const user = await requireUser();
   if (!user) return { ok: false as const, error: "auth" };
   const id = String(form.get("id") ?? "");
-  const profiles = await prisma.birthProfile.findMany({ where: { userId: user.id } });
-  const profile = profiles.find((p) => p.id === id);
+  const profile = await prisma.birthProfile.findFirst({ where: { id, userId: user.id } });
   if (!profile) return { ok: false as const, error: "missing" };
-  if (profiles.length < 2) return { ok: false as const, error: "last" };
-  if (parseRelation(profile.relation) === "self") return { ok: false as const, error: "self" };
   await prisma.birthProfile.delete({ where: { id: profile.id } });
   touch();
   return { ok: true as const };
@@ -124,6 +122,60 @@ export async function saveProfileNameAction(form: FormData) {
   const name = String(form.get("name") ?? "").trim().slice(0, 80);
   if (!name) return { ok: false as const, error: "name" };
   await prisma.user.update({ where: { id: user.id }, data: { name } });
+  touch();
+  return { ok: true as const };
+}
+
+export async function changeEmailAction(form: FormData) {
+  const sessionUser = await requireUser();
+  if (!sessionUser) return { ok: false as const, error: "auth" };
+  const email = String(form.get("email") ?? "").trim().toLowerCase();
+  const currentPassword = String(form.get("currentPassword") ?? "");
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false as const, error: "email" };
+  if (email === sessionUser.email.toLowerCase()) return { ok: true as const, email };
+
+  const row = await prisma.user.findUnique({ where: { id: sessionUser.id } });
+  if (!row) return { ok: false as const, error: "auth" };
+
+  const hasPassword = row.passwordHash.length >= 20;
+  if (hasPassword) {
+    if (currentPassword.length < 6) return { ok: false as const, error: "password" };
+    const ok = await bcrypt.compare(currentPassword, row.passwordHash);
+    if (!ok) return { ok: false as const, error: "password" };
+  }
+
+  const taken = await prisma.user.findUnique({ where: { email } });
+  if (taken && taken.id !== row.id) return { ok: false as const, error: "taken" };
+
+  await prisma.user.update({ where: { id: row.id }, data: { email } });
+  touch();
+  return { ok: true as const, email, needRelogin: hasPassword };
+}
+
+export async function changePasswordAction(form: FormData) {
+  const sessionUser = await requireUser();
+  if (!sessionUser) return { ok: false as const, error: "auth" };
+  const currentPassword = String(form.get("currentPassword") ?? "");
+  const password = String(form.get("password") ?? "");
+  const confirm = String(form.get("confirm") ?? "");
+  if (password.length < 6 || password.length > 100) return { ok: false as const, error: "weak" };
+  if (password !== confirm) return { ok: false as const, error: "mismatch" };
+
+  const row = await prisma.user.findUnique({ where: { id: sessionUser.id } });
+  if (!row) return { ok: false as const, error: "auth" };
+
+  const hasPassword = row.passwordHash.length >= 20;
+  if (hasPassword) {
+    if (currentPassword.length < 6) return { ok: false as const, error: "password" };
+    const ok = await bcrypt.compare(currentPassword, row.passwordHash);
+    if (!ok) return { ok: false as const, error: "password" };
+  }
+
+  await prisma.user.update({
+    where: { id: row.id },
+    data: { passwordHash: await bcrypt.hash(password, 10) }
+  });
+  await prisma.passwordResetToken.deleteMany({ where: { userId: row.id } });
   touch();
   return { ok: true as const };
 }

@@ -1,9 +1,16 @@
 import { prisma } from "@/lib/db";
 import { calculateStarFromIso, SPHERE_IDS, sphereSlotKind, type SphereId, type StarResult } from "@/lib/engine";
-import { ensureFreeEntitlements, getUnlockOrder, getUnlockedSpheres, nextPurchasable } from "@/lib/domain/access";
+import {
+  ensureFreeEntitlements,
+  getUnlockOrder,
+  getUnlockedSpheres,
+  isPointReadable,
+  nextPurchasable
+} from "@/lib/domain/access";
 import {
   ensureRecommendationProduct,
-  formatMoney,
+  formatProductPrice,
+  resolveProductMoney,
   formatRecEta,
   isIndividuallySold,
   productName,
@@ -30,6 +37,8 @@ export type ArcReading = {
   role: string;
   roleUp: string;
   content: ContentBlock | null;
+  /** True when sphere is not purchased and this is not the free preview arcana. */
+  locked: boolean;
 };
 
 export type StarPageModel = {
@@ -131,10 +140,11 @@ export async function loadStarPage(profileId: string, locale: string, userId: st
       zone: PARTS[id].zone
     };
     if (product) {
+      const money = resolveProductMoney(product, locale);
       prices[id] = {
         sku: product.sku,
-        amount: product.priceAmount,
-        formatted: formatMoney(product.priceAmount, product.currency, locale),
+        amount: money.amount,
+        formatted: formatProductPrice(product, locale),
         isFree: product.isFree,
         soldSeparately: isIndividuallySold(product)
       };
@@ -206,8 +216,8 @@ export async function loadStarPage(profileId: string, locale: string, userId: st
     bundle: bundleProd
       ? {
           sku: bundleProd.sku,
-          amount: bundleProd.priceAmount,
-          formatted: formatMoney(bundleProd.priceAmount, bundleProd.currency, locale)
+          amount: resolveProductMoney(bundleProd, locale).amount,
+          formatted: formatProductPrice(bundleProd, locale)
         }
       : null,
     showBundle: show,
@@ -216,7 +226,7 @@ export async function loadStarPage(profileId: string, locale: string, userId: st
     recommendation: recProduct
       ? {
           sku: recProduct.sku,
-          formatted: formatMoney(recProduct.priceAmount, recProduct.currency, locale),
+          formatted: formatProductPrice(recProduct, locale),
           ordered: Boolean(recPaid),
           eta: recPaid?.paidAt ? formatRecEta(locale, recPaid.paidAt) : null,
           channel: recChannel
@@ -233,7 +243,8 @@ export async function loadSphereArcs(
   star: StarResult,
   sphere: SphereId,
   locale: string,
-  labels: { ancestral: string; fatal: string; apex: string; inner: string }
+  labels: { ancestral: string; fatal: string; apex: string; inner: string },
+  fullyUnlocked: ReadonlySet<string>
 ): Promise<ArcReading[]> {
   const t = star.spheres[sphere];
   const baseRole = (point: "leftBase" | "rightBase") =>
@@ -258,14 +269,18 @@ export async function loadSphereArcs(
   ];
   const out: ArcReading[] = [];
   for (const it of items) {
-    const content = await getInterpretation({ sphere, point: it.point, value: it.value, locale });
+    const locked = !isPointReadable(sphere, it.point, fullyUnlocked);
+    const content = locked
+      ? null
+      : await getInterpretation({ sphere, point: it.point, value: it.value, locale });
     out.push({
       id: `arc-${sphere}-${it.point}`,
       point: it.point,
       value: it.value,
       role: it.role,
       roleUp: locale === "ar" ? it.role : it.role.toUpperCase(),
-      content
+      content,
+      locked
     });
   }
   return out;

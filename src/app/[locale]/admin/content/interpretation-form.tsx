@@ -48,11 +48,17 @@ export function InterpretationForm({
   }
 
   const originLabel =
-    origin === "manual" ? t("contentOriginManual") : origin === "auto" ? t("contentOriginAuto") : t("contentOriginDemo");
+    origin === "manual"
+      ? t("contentOriginManual")
+      : origin === "auto"
+        ? t("contentOriginAuto")
+        : origin === "agent"
+          ? t("contentOriginAgent")
+          : t("contentOriginDemo");
   const originCls =
     origin === "manual"
       ? "bg-open-bg text-open-text"
-      : origin === "auto"
+      : origin === "auto" || origin === "agent"
         ? "bg-sand text-gold-text"
         : "bg-[#F1EBE4] text-faint";
 

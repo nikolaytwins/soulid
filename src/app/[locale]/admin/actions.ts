@@ -15,13 +15,107 @@ export async function saveProductPriceAction(form: FormData) {
   const admin = await requireAdmin();
   if (!admin) return;
   const id = String(form.get("id"));
-  const isFree = form.get("isFree") === "1" || form.get("isFree") === "on";
-  const major = Number(String(form.get("amount") ?? form.get("rubles") ?? "").replace(",", "."));
-  const priceAmount = Number.isFinite(major) ? Math.max(0, Math.round(major * 100)) : 0;
-  await prisma.product.update({
-    where: { id },
-    data: isFree ? { isFree: true, priceAmount: 0 } : { isFree: false, priceAmount, currency: "USD" }
-  });
+  const product = await prisma.product.findUnique({ where: { id } });
+  if (!product) return;
+
+  const accessRaw = String(form.get("access") ?? "");
+  const legacyFree = form.get("isFree") === "1" || form.get("isFree") === "on";
+  const access =
+    accessRaw === "free" || accessRaw === "paid" || accessRaw === "locked"
+      ? accessRaw
+      : legacyFree
+        ? "free"
+        : product.isFree
+          ? "free"
+          : product.kind === "sphere" && (!product.isActive || product.priceAmount <= 0)
+            ? "locked"
+            : "paid";
+
+  const majorRub = Number(String(form.get("amountRub") ?? form.get("rubles") ?? "").replace(",", "."));
+  const majorUsd = Number(String(form.get("amountUsd") ?? form.get("amount") ?? "").replace(",", "."));
+  const priceAmount = Number.isFinite(majorRub) ? Math.max(0, Math.round(majorRub * 100)) : 0;
+  const priceAmountUsd = Number.isFinite(majorUsd) ? Math.max(0, Math.round(majorUsd * 100)) : 0;
+
+  if (product.kind === "sphere") {
+    if (access === "free") {
+      await prisma.product.update({
+        where: { id },
+        data: { isFree: true, isActive: true, priceAmount: 0, priceAmountUsd: 0, currency: "RUB" }
+      });
+    } else if (access === "locked") {
+      await prisma.product.update({
+        where: { id },
+        data: { isFree: false, isActive: false, priceAmount, priceAmountUsd, currency: "RUB" }
+      });
+    } else {
+      const rub = priceAmount > 0 ? priceAmount : 0;
+      const usd = priceAmountUsd > 0 ? priceAmountUsd : 0;
+      await prisma.product.update({
+        where: { id },
+        data: {
+          isFree: false,
+          isActive: true,
+          priceAmount: rub,
+          priceAmountUsd: usd,
+          currency: rub > 0 ? "RUB" : "USD"
+        }
+      });
+    }
+  } else {
+    const isFree = access === "free" || legacyFree;
+    await prisma.product.update({
+      where: { id },
+      data: isFree
+        ? { isFree: true, isActive: true, priceAmount: 0, priceAmountUsd: 0, currency: "RUB" }
+        : {
+            isFree: false,
+            isActive: true,
+            priceAmount,
+            priceAmountUsd,
+            currency: priceAmount > 0 ? "RUB" : "USD"
+          }
+    });
+  }
+
+  for (const locale of ["ru", "en", "ar"] as const) {
+    revalidatePath(`/${locale}`);
+    revalidatePath(`/${locale}/star`, "layout");
+    revalidatePath(`/${locale}/account`);
+  }
+  revalidateCatalog();
+}
+
+export async function saveSphereCopyAction(form: FormData) {
+  const admin = await requireAdmin();
+  if (!admin) return;
+  const productId = String(form.get("productId") ?? "");
+  if (!productId) return;
+  const product = await prisma.product.findUnique({ where: { id: productId } });
+  if (!product || product.kind !== "sphere") return;
+
+  for (const locale of ["ru", "en", "ar"] as const) {
+    const name = String(form.get(`name_${locale}`) ?? "").trim().slice(0, 120);
+    const description = String(form.get(`description_${locale}`) ?? "").trim().slice(0, 2000);
+    if (!name && !description) continue;
+    await prisma.productTranslation.upsert({
+      where: { productId_locale: { productId, locale } },
+      create: {
+        productId,
+        locale,
+        name: name || product.sku,
+        description
+      },
+      update: {
+        ...(name ? { name } : {}),
+        description
+      }
+    });
+  }
+
+  for (const locale of ["ru", "en", "ar"] as const) {
+    revalidatePath(`/${locale}`);
+    revalidatePath(`/${locale}/star`, "layout");
+  }
   revalidateCatalog();
 }
 

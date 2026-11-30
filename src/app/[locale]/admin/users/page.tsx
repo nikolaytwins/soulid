@@ -2,6 +2,7 @@ import { prisma } from "@/lib/db";
 import { Link } from "@/i18n/routing";
 import { getTranslations } from "next-intl/server";
 import { userHasPassword } from "@/lib/auth-ticket";
+import { grantAdminByEmailAction } from "./actions";
 
 export const dynamic = "force-dynamic";
 
@@ -13,15 +14,25 @@ function formatWhen(d: Date, locale: string) {
   });
 }
 
+const LIST_NOTICES: Record<string, "ok" | "err"> = {
+  err_email: "err",
+  err_not_found: "err",
+  err_blocked_admin: "err"
+};
+
 export default async function AdminUsers({
+  params,
   searchParams
 }: {
-  searchParams: Promise<{ q?: string; filter?: string }>;
+  params: Promise<{ locale: string }>;
+  searchParams: Promise<{ q?: string; filter?: string; notice?: string }>;
 }) {
+  const { locale } = await params;
   const t = await getTranslations("admin");
   const sp = await searchParams;
   const q = (sp.q ?? "").trim();
   const filter = sp.filter ?? "all";
+  const noticeKind = sp.notice ? LIST_NOTICES[sp.notice] : undefined;
 
   const users = await prisma.user.findMany({
     where: {
@@ -62,6 +73,31 @@ export default async function AdminUsers({
     <div>
       <h1 className="font-[Forum,serif] text-3xl font-normal tracking-[0.02em]">{t("users")}</h1>
       <p className="mt-2 max-w-2xl text-sm text-muted">{t("usersLead")}</p>
+
+      {noticeKind ? (
+        <p
+          className={`mt-4 rounded-none px-4 py-3 text-sm ${
+            noticeKind === "ok" ? "bg-open-bg text-open-text" : "bg-[#F4D6D0] text-[#8A2F22]"
+          }`}
+        >
+          {t(`notice_${sp.notice}` as "notice_err_not_found")}
+        </p>
+      ) : null}
+
+      <form action={grantAdminByEmailAction} className="mt-5 flex flex-col gap-2 rounded-none border border-[rgba(26,26,26,.10)] bg-[rgba(255,255,255,.55)] p-4 sm:flex-row sm:items-end">
+        <input type="hidden" name="locale" value={locale} />
+        <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs font-semibold tracking-wide text-faint">
+          {t("grantAdminLead")}
+          <input
+            name="email"
+            type="email"
+            required
+            placeholder={t("grantAdminEmail")}
+            className="rounded-none border border-[rgba(26,26,26,.10)] bg-[rgba(255,255,255,.72)] px-4 py-2.5 text-sm font-normal text-ink"
+          />
+        </label>
+        <button className="v3-btn-red shrink-0 rounded-none px-4 py-2.5 text-sm font-semibold">{t("grantAdmin")}</button>
+      </form>
 
       <form className="mt-5 flex flex-wrap gap-2">
         {filter !== "all" ? <input type="hidden" name="filter" value={filter} /> : null}

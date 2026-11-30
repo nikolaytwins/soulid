@@ -66,7 +66,7 @@ function debugFrom(p: StarPoint, label: string, formula: string): DebugStep {
  *   K = H+A = p51
  *   J = H+F = p45
  *   L = A+B+C+F+H = soul mission
- *   In each sphere triangle: leftBase = ancestral, rightBase = fatal error
+ *   In each sphere triangle: leftBase = fatal error, rightBase = ancestral
  */
 export function calculateStar(date: BirthDate): StarResult;
 export function calculateStar(date: BirthDate, options: { debug: true; formula?: StarFormula }): StarResultDebug;

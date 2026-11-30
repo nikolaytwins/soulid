@@ -100,3 +100,48 @@ export async function sendUserPasswordLinkAction(form: FormData) {
   revalidateUser(userId);
   redirect(noticePath(locale, userId, "ok_password"));
 }
+
+function usersListPath(locale: string, notice: string) {
+  const safe = locale === "en" || locale === "ar" ? locale : "ru";
+  return `/${safe}/admin/users?notice=${notice}`;
+}
+
+export async function setUserRoleAction(form: FormData) {
+  const admin = await requireAdmin();
+  if (!admin) return;
+  const userId = String(form.get("userId") ?? "");
+  const locale = String(form.get("locale") ?? "ru");
+  const role = String(form.get("role") ?? "") === "admin" ? "admin" : "user";
+  if (!userId) return;
+  if (userId === admin.id && role !== "admin") redirect(noticePath(locale, userId, "err_self_role"));
+
+  const target = await prisma.user.findUnique({ where: { id: userId } });
+  if (!target) return;
+  if (target.blockedAt && role === "admin") redirect(noticePath(locale, userId, "err_blocked_admin"));
+
+  if (target.role === "admin" && role !== "admin") {
+    const others = await liveAdminCount(userId);
+    if (others === 0) redirect(noticePath(locale, userId, "err_last_admin"));
+  }
+
+  await prisma.user.update({ where: { id: userId }, data: { role } });
+  revalidateUser(userId);
+  redirect(noticePath(locale, userId, role === "admin" ? "ok_admin" : "ok_user"));
+}
+
+export async function grantAdminByEmailAction(form: FormData) {
+  const admin = await requireAdmin();
+  if (!admin) return;
+  const locale = String(form.get("locale") ?? "ru");
+  const parsed = emailSchema.safeParse(String(form.get("email") ?? ""));
+  if (!parsed.success) redirect(usersListPath(locale, "err_email"));
+
+  const target = await prisma.user.findUnique({ where: { email: parsed.data } });
+  if (!target) redirect(usersListPath(locale, "err_not_found"));
+  if (target.blockedAt) redirect(usersListPath(locale, "err_blocked_admin"));
+  if (target.role === "admin") redirect(noticePath(locale, target.id, "ok_admin"));
+
+  await prisma.user.update({ where: { id: target.id }, data: { role: "admin" } });
+  revalidateUser(target.id);
+  redirect(noticePath(locale, target.id, "ok_admin"));
+}

@@ -6,7 +6,7 @@ import { Link, usePathname } from "@/i18n/routing";
 import { signOutAction } from "@/app/[locale]/auth-actions";
 import { StarsMenu } from "@/components/layout/StarsMenu";
 import type { NavStar } from "@/lib/domain/nav-stars";
-import { V3_BTN_RED, V3_FAINT, V3_FONT_DISPLAY, V3_GOLD, V3_INK } from "@/lib/v3";
+import { V3_BTN_RED, V3_FAINT, V3_FONT_DISPLAY, V3_GOLD, V3_INK, V3_MUTED } from "@/lib/v3";
 
 const LOCALES = [
   { id: "ru", label: "RU" },
@@ -25,7 +25,8 @@ export function V3UserCluster({
 }) {
   const t = useTranslations();
   const pathname = usePathname();
-  const initials = (user?.name || user?.email || "·")
+  const displayName = (user?.name || user?.email || "·").trim();
+  const initials = displayName
     .split(/[\s@.]+/)
     .filter(Boolean)
     .map((p) => p[0])
@@ -57,7 +58,13 @@ export function V3UserCluster({
       {user ? (
         <>
           <StarsMenu stars={stars} />
-          <V3Avatar locale={locale} email={user.email} initials={initials} isAdmin={user.role === "admin"} />
+          <V3Avatar
+            locale={locale}
+            name={user.name?.trim() || null}
+            email={user.email}
+            initials={initials}
+            isAdmin={user.role === "admin"}
+          />
         </>
       ) : (
         <a
@@ -73,11 +80,13 @@ export function V3UserCluster({
 
 function V3Avatar({
   locale,
+  name,
   email,
   initials,
   isAdmin
 }: {
   locale: string;
+  name?: string | null;
   email?: string | null;
   initials: string;
   isAdmin?: boolean;
@@ -101,11 +110,23 @@ function V3Avatar({
 
   function scheduleClose() {
     clearClose();
-    closeTimer.current = setTimeout(() => setOpen(false), 120);
+    closeTimer.current = setTimeout(() => setOpen(false), 180);
   }
 
   useEffect(() => {
-    return () => clearClose();
+    function onDoc(e: MouseEvent) {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    }
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setOpen(false);
+    }
+    document.addEventListener("mousedown", onDoc);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      clearClose();
+      document.removeEventListener("mousedown", onDoc);
+      document.removeEventListener("keydown", onKey);
+    };
   }, []);
 
   return (
@@ -115,59 +136,83 @@ function V3Avatar({
       onMouseEnter={openMenu}
       onMouseLeave={scheduleClose}
     >
-      <Link
-        href="/account"
+      <button
+        type="button"
         title={email ?? t("account")}
         aria-expanded={open}
-        className="flex h-11 w-11 items-center justify-center no-underline"
+        aria-haspopup="menu"
+        onClick={() => setOpen((v) => !v)}
+        className="flex h-11 w-11 items-center justify-center"
         style={{
           border: `1px solid ${V3_GOLD}`,
           background: "rgba(255,255,255,.55)",
           color: V3_INK,
           fontFamily: V3_FONT_DISPLAY,
-          fontSize: 16
+          fontSize: 16,
+          cursor: "pointer"
         }}
       >
         {initials}
-      </Link>
+      </button>
       {open ? (
         <div
           role="menu"
-          className="absolute end-0 z-30 mt-1 w-[200px] bg-white p-2 shadow-[0_20px_50px_rgba(26,26,26,.12)]"
+          className="absolute end-0 z-[80] pt-1"
           onMouseEnter={openMenu}
           onMouseLeave={scheduleClose}
         >
-          {isAdmin ? (
+          <div className="w-[240px] bg-white p-2 shadow-[0_20px_50px_rgba(26,26,26,.12)]">
+            <div className="border-b border-[rgba(26,26,26,.08)] px-3 py-2.5">
+              <p className="m-0 truncate text-sm font-bold" style={{ color: V3_INK }}>
+                {name || t("account")}
+              </p>
+              {email ? (
+                <p className="m-0 mt-0.5 truncate text-xs" style={{ color: V3_MUTED }}>
+                  {email}
+                </p>
+              ) : null}
+            </div>
+            {isAdmin ? (
+              <Link
+                href="/admin"
+                role="menuitem"
+                onClick={() => setOpen(false)}
+                className="flex w-full items-center px-3 py-2.5 text-sm font-semibold no-underline hover:bg-[#F6F3F3]"
+                style={{ color: V3_GOLD }}
+              >
+                {t("admin")}
+              </Link>
+            ) : null}
             <Link
-              href="/admin"
+              href="/account?sheet=profile"
               role="menuitem"
               onClick={() => setOpen(false)}
               className="flex w-full items-center px-3 py-2.5 text-sm font-semibold no-underline hover:bg-[#F6F3F3]"
-              style={{ color: V3_GOLD }}
+              style={{ color: V3_INK }}
             >
-              {t("admin")}
+              {t("profile")}
             </Link>
-          ) : null}
-          <Link
-            href="/account"
-            role="menuitem"
-            onClick={() => setOpen(false)}
-            className="flex w-full items-center px-3 py-2.5 text-sm no-underline hover:bg-[#F6F3F3]"
-            style={{ color: V3_INK }}
-          >
-            {t("account")}
-          </Link>
-          <form action={signOutAction}>
-            <input type="hidden" name="locale" value={locale} />
-            <button
-              type="submit"
+            <Link
+              href="/account"
               role="menuitem"
-              className="flex w-full items-center px-3 py-2.5 text-left text-sm hover:bg-[#F6F3F3]"
-              style={{ color: V3_FAINT }}
+              onClick={() => setOpen(false)}
+              className="flex w-full items-center px-3 py-2.5 text-sm no-underline hover:bg-[#F6F3F3]"
+              style={{ color: V3_INK }}
             >
-              {t("logout")}
-            </button>
-          </form>
+              {t("account")}
+            </Link>
+            <form action={signOutAction}>
+              <input type="hidden" name="locale" value={locale} />
+              <button
+                type="submit"
+                role="menuitem"
+                className="flex w-full items-center px-3 py-2.5 text-left text-sm hover:bg-[#F6F3F3]"
+                style={{ color: V3_FAINT, background: "transparent", border: "none", cursor: "pointer" }}
+              >
+                {t("logout")}
+              </button>
+            </form>
+          </div>
         </div>
       ) : null}
     </div>

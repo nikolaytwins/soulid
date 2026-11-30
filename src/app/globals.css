@@ -119,3 +119,27 @@ button.admin-pill-off:hover {
 .v3-root button.bg-ink {
   color: #ffffff !important;
 }
+
+/* Admin session reading → browser “Save as PDF” */
+@media print {
+  @page {
+    margin: 12mm;
+  }
+  .admin-shell > .flex.flex-wrap.items-center.justify-between,
+  .no-print,
+  .session-print-toolbar {
+    display: none !important;
+  }
+  .session-print-root {
+    background: #fff !important;
+  }
+  .session-print-doc {
+    max-width: none !important;
+    padding: 0 !important;
+  }
+  .session-print-block,
+  .session-print-sphere {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}

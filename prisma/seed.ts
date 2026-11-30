@@ -13,7 +13,8 @@ const SPHERES = [
     sku: "sphere_personality",
     sort: 0,
     free: false,
-    price: 2500,
+    priceUsd: 2500,
+    priceRub: 249000,
     names: { ru: "Таланты", en: "Talents", ar: "المواهب" },
     desc: {
       ru: "Способности и сильные стороны",
@@ -27,7 +28,8 @@ const SPHERES = [
     sku: "sphere_spirituality",
     sort: 1,
     free: false,
-    price: 2500,
+    priceUsd: 2500,
+    priceRub: 249000,
     names: { ru: "Духовность", en: "Spirituality", ar: "الروحانية" },
     desc: {
       ru: "Внутренние установки и смыслы",
@@ -41,7 +43,8 @@ const SPHERES = [
     sku: "sphere_money",
     sort: 2,
     free: false,
-    price: 2500,
+    priceUsd: 2500,
+    priceRub: 249000,
     names: { ru: "Реализация и деньги", en: "Realization & Money", ar: "المال وتحقيق الذات" },
     desc: {
       ru: "Реализация и деньги",
@@ -55,7 +58,8 @@ const SPHERES = [
     sku: "sphere_relationships",
     sort: 3,
     free: false,
-    price: 2500,
+    priceUsd: 2500,
+    priceRub: 249000,
     names: { ru: "Отношения", en: "Relationships", ar: "العلاقات" },
     desc: {
       ru: "Отношения и сценарии",
@@ -69,7 +73,8 @@ const SPHERES = [
     sku: "sphere_health",
     sort: 4,
     free: false,
-    price: 0,
+    priceUsd: 0,
+    priceRub: 0,
     names: { ru: "Здоровье", en: "Health", ar: "الصحة" },
     desc: {
       ru: "В подарок с полным Soul ID",
@@ -130,8 +135,9 @@ async function main() {
         sphere: s.id,
         kind: "sphere",
         sortOrder: s.sort,
-        priceAmount: s.price,
-        currency: "USD",
+        priceAmount: s.priceRub,
+        priceAmountUsd: s.priceUsd,
+        currency: s.priceRub > 0 ? "RUB" : "USD",
         isFree: s.free,
         isActive: true
       }
@@ -154,8 +160,9 @@ async function main() {
       sphere: null,
       kind: "bundle",
       sortOrder: 99,
-      priceAmount: 6900,
-      currency: "USD",
+      priceAmount: 690000,
+      priceAmountUsd: 6900,
+      currency: "RUB",
       isFree: false
     }
   });
@@ -173,6 +180,7 @@ async function main() {
       kind: "addon",
       sortOrder: 100,
       priceAmount: 199000,
+      priceAmountUsd: 2500,
       currency: "RUB",
       isFree: false,
       isActive: true

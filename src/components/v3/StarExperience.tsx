@@ -129,13 +129,7 @@ export function V3StarExperience({
     setWhy(false);
   };
 
-  function onSphere(k: SphereId) {
-    if (unlocked.has(k)) {
-      setActive(k);
-      setPanel(null);
-      trackClient("sphere_viewed", { profileId: model.profileId, payload: { sphere: k } });
-      return;
-    }
+  function requestUnlock(k: SphereId) {
     trackClient("locked_sphere_clicked", { profileId: model.profileId, payload: { sphere: k } });
     if (k === model.nextSphere) {
       trackClient("unlock_intent", { profileId: model.profileId, payload: { sphere: k } });
@@ -146,6 +140,16 @@ export function V3StarExperience({
     setWhy(false);
     setHoverPt(null);
     setHoverTip(null);
+  }
+
+  function onSphere(k: SphereId) {
+    // Every sphere is browsable — apex is free; remaining arcana unlock with purchase.
+    setActive(k);
+    setPanel(null);
+    setWhy(false);
+    setHoverPt(null);
+    setHoverTip(null);
+    trackClient("sphere_viewed", { profileId: model.profileId, payload: { sphere: k } });
   }
 
   function onMission() {
@@ -169,7 +173,10 @@ export function V3StarExperience({
   function onPoint(j: number) {
     const ks = ptSpheres(j);
     const open = ks.filter((s) => unlocked.has(s));
-    if (!open.length) return onSphere(ks[0]);
+    if (!open.length) {
+      const prefer = model.nextSphere && ks.includes(model.nextSphere) ? model.nextSphere : ks[0];
+      return requestUnlock(prefer);
+    }
     const ctx = active !== "soulMission" && ks.includes(active) ? active : open[0];
     setPanel({ type: "point", j, ctx });
     setHoverPt(null);
@@ -293,7 +300,10 @@ export function V3StarExperience({
     : model.spheres[active];
   const col = viewingMission ? V3_MISSION : SPHERE_TINT[active];
   const arcs = viewingMission ? (missionOpen && missionReading ? [missionReading] : []) : (readings[active] ?? []);
-  const activeOpen = viewingMission ? missionOpen : unlocked.has(active);
+  const fullyOpen = viewingMission ? missionOpen : unlocked.has(active);
+  /** Spheres always show decode (free apex); mission still gated. */
+  const activeOpen = viewingMission ? missionOpen : true;
+  const viewingPreview = !viewingMission && !unlocked.has(active);
   const progressText = t("starPage.progressCount", { n: nOpen, total: 5 });
   const missionWords = t("starPage.soulMission").split(" ");
   const missionLabel: [string, string] = [missionWords[0] ?? "Миссия", missionWords.slice(1).join(" ") || "души"];
@@ -307,8 +317,12 @@ export function V3StarExperience({
   const nextIdx = viewingMission ? -1 : model.order.indexOf(active) + 1;
   const nextId = nextIdx >= 0 ? model.order[nextIdx] : undefined;
   const nextOpen = Boolean(nextId && unlocked.has(nextId));
-  const offerNext = Boolean(model.nextSphere && nOpen < 5 && !nextOpen);
+  /** After a fully open sphere — invite to open the next one (free apex), not pay. */
+  const goNextSphere = Boolean(fullyOpen && nextId && !viewingMission);
+  const previewPrice = !viewingMission ? model.prices[active] : null;
   const showMissionNext = !viewingMission && !nextId && missionOpen;
+  const lockedArcs = arcs.filter((a) => a.locked);
+  const openArcs = arcs.filter((a) => !a.locked);
 
   function skuForSphere(k: SphereId): string | undefined {
     const price = model.prices[k];
@@ -339,11 +353,11 @@ export function V3StarExperience({
           : t("points.opensWith", { name: model.spheres[ks[0]].name });
     } else if (hoverTip.kind === "apex") {
       const sphere = ZONE_TO_SPHERE[hoverTip.zone];
-      const open = unlocked.has(sphere);
+      const copy = model.spheres[sphere];
       at = O[hoverTip.zone];
-      eyebrow = t("points.apex", { arcana }).toUpperCase();
-      value = open ? t("points.arcana", { arcana, value: model.star.spheres[sphere].apex.value }) : t("points.hidden");
-      hint = open ? t("points.clickRead", { name: model.spheres[sphere].name }) : t("points.opensWith", { name: model.spheres[sphere].name });
+      eyebrow = (copy.part || t("points.sphereEyebrow")).toUpperCase();
+      value = copy.name;
+      hint = copy.purpose.trim() || t("points.clickRead", { name: copy.name });
     } else if (hoverTip.kind === "inner") {
       const sphere = ZONE_TO_SPHERE[hoverTip.zone];
       const open = unlocked.has(sphere);
@@ -351,7 +365,9 @@ export function V3StarExperience({
       const n = model.star.spheres[sphere][INNER_SLOTS[hoverTip.slot]].value;
       eyebrow = t("points.inner", { arcana }).toUpperCase();
       value = open ? t("points.arcana", { arcana, value: n }) : t("points.hidden");
-      hint = open ? t("points.clickRead", { name: model.spheres[sphere].name }) : t("points.opensWith", { name: model.spheres[sphere].name });
+      hint = open
+        ? t("points.clickRead", { name: model.spheres[sphere].name })
+        : t("points.opensWith", { name: model.spheres[sphere].name });
     } else {
       at = [0, 0];
       eyebrow = t("points.soul").toUpperCase();
@@ -360,9 +376,12 @@ export function V3StarExperience({
     }
     // Matches v3 StarSvg viewBox="-155 -152 310 276"
     const vb = { x: -155, y: -152, w: 310, h: 276 };
+    const sphereIntro = hoverTip.kind === "apex";
     return (
       <div
-        className="pointer-events-none absolute z-[3] flex w-[230px] flex-col gap-1 px-4 py-3 shadow-[0_12px_30px_rgba(90,60,30,.15)]"
+        className={`pointer-events-none absolute z-[3] flex flex-col gap-1 px-4 py-3 shadow-[0_12px_30px_rgba(90,60,30,.15)] ${
+          sphereIntro ? "w-[min(280px,70vw)]" : "w-[230px]"
+        }`}
         style={{
           background: "rgba(255,255,255,.96)",
           color: V3_INK,
@@ -372,9 +391,15 @@ export function V3StarExperience({
           transform: "translate(-50%, calc(-100% - 18px))"
         }}
       >
-        <span className="text-[11px] tracking-[0.16em]" style={{ color: V3_RED }}>{eyebrow}</span>
-        <span className="text-[20px]" style={{ fontFamily: V3_FONT_DISPLAY }}>{value}</span>
-        <span className="text-xs leading-snug" style={{ color: V3_MUTED }}>{hint}</span>
+        <span className="text-[11px] tracking-[0.16em]" style={{ color: V3_RED }}>
+          {eyebrow}
+        </span>
+        <span className={sphereIntro ? "text-[22px] leading-tight" : "text-[20px]"} style={{ fontFamily: V3_FONT_DISPLAY }}>
+          {value}
+        </span>
+        <span className={`leading-snug ${sphereIntro ? "text-[13px]" : "text-xs"}`} style={{ color: V3_MUTED }}>
+          {hint}
+        </span>
       </div>
     );
   }
@@ -460,7 +485,6 @@ export function V3StarExperience({
     </div>
   );
 
-  const nextTint = model.nextSphere ? SPHERE_TINT[model.nextSphere] : null;
 
   return (
     <div className="v3-root min-h-screen overflow-x-clip" style={{ background: `#F6F3F3 url(${V3_BOOK_BG}) center/cover fixed`, color: V3_INK, fontFamily: V3_FONT_BODY, fontWeight: 300 }}>
@@ -494,7 +518,6 @@ export function V3StarExperience({
                 <LegendDot fill="rgba(185,147,83,.35)" label={t("v2.openLegend")} />
                 <LegendDot solidBorder label={t("v2.readingLegend")} />
                 <LegendDot dashed label={t("v2.nextLegend")} />
-                <LegendDot outlineMuted label={t("v2.lockedLegend")} />
               </div>
             </div>
             <div className="relative flex justify-center">
@@ -612,12 +635,12 @@ export function V3StarExperience({
           >
             {model.order.map((id) => {
               const tint = SPHERE_TINT[id];
-              const st = id === active ? "a" : unlocked.has(id) ? "o" : id === model.nextSphere ? "x" : "l";
+              const st = id === active ? "a" : unlocked.has(id) ? "o" : id === model.nextSphere ? "x" : "p";
               const v: Record<string, React.CSSProperties> = {
                 a: { background: V3_RED, color: "#FFFFFF" },
                 o: { background: "rgba(185,147,83,.22)", color: V3_INK },
                 x: { background: "transparent", color: V3_INK, outline: "1.5px dashed " + V3_RED, outlineOffset: -2 },
-                l: { background: "transparent", color: "#6B6461", fontWeight: 600 }
+                p: { background: "transparent", color: V3_INK, fontWeight: 600 }
               };
               return (
                 <button
@@ -629,10 +652,9 @@ export function V3StarExperience({
                 >
                   <span
                     className="h-2 w-2 shrink-0 rounded-none"
-                    style={{ background: st === "a" ? "#FFFFFF" : st === "l" ? "#D9D4DE" : tint.a2 }}
+                    style={{ background: st === "a" ? "#FFFFFF" : st === "p" ? "#D9D4DE" : tint.a2 }}
                   />
                   {model.spheres[id].name}
-                  {!unlocked.has(id) ? <V2LockIcon /> : null}
                 </button>
               );
             })}
@@ -686,7 +708,7 @@ export function V3StarExperience({
                     <button
                       key={ar.id}
                       type="button"
-                      onClick={() => scrollTo(ar.id)}
+                      onClick={() => (ar.locked ? scrollTo("unlock-rest") : scrollTo(ar.id))}
                       className="flex items-center gap-3 rounded-[14px] px-2 py-2 text-left hover:bg-[#F6F3F3]"
                       style={{ color: V3_INK, background: "none", border: "none", cursor: "pointer" }}
                     >
@@ -698,15 +720,21 @@ export function V3StarExperience({
                           color: i === 0 ? "#FFFFFF" : V3_RED,
                           background: i === 0 ? V3_RED : "transparent",
                           border: i === 0 ? "none" : `1px solid ${V3_GOLD}`,
-                          boxSizing: "border-box"
+                          boxSizing: "border-box",
+                          opacity: ar.locked ? 0.55 : 1
                         }}
                       >
                         {ar.value}
                       </span>
-                      <span className="flex flex-col gap-px">
-                        <span className="text-sm font-bold">{ar.content?.title ?? t("points.arcana", { arcana, value: ar.value })}</span>
+                      <span className="flex min-w-0 flex-1 flex-col gap-px">
+                        <span className="text-sm font-bold">
+                          {ar.locked
+                            ? t("points.arcana", { arcana, value: ar.value })
+                            : (ar.content?.title ?? t("points.arcana", { arcana, value: ar.value }))}
+                        </span>
                         <span className="text-xs text-[#6B6461]">{ar.role}</span>
                       </span>
+                      {ar.locked ? <V2LockIcon /> : null}
                     </button>
                   ))}
                 </div>
@@ -742,12 +770,18 @@ export function V3StarExperience({
                   <span
                     className="px-3 py-1.5 text-[12px] tracking-[0.14em]"
                     style={
-                      activeOpen
+                      fullyOpen
                         ? { color: "#8A6A33", border: `1px solid ${V3_GOLD}` }
-                        : { color: "#6B6461", border: "1px solid rgba(26,26,26,.2)" }
+                        : viewingPreview
+                          ? { color: "#8A6A33", border: `1px solid ${V3_GOLD}` }
+                          : { color: "#6B6461", border: "1px solid rgba(26,26,26,.2)" }
                     }
                   >
-                    {activeOpen ? `✓ ${t("starPage.openedBadge")}` : t("starPage.lockedBadge")}
+                    {fullyOpen
+                      ? `✓ ${t("starPage.openedBadge")}`
+                      : viewingPreview
+                        ? t("starPage.previewBadge")
+                        : t("starPage.lockedBadge")}
                   </span>
                 </div>
               </CornerFrame>
@@ -762,7 +796,7 @@ export function V3StarExperience({
               ) : null}
 
               {activeOpen
-                ? arcs.map((ar, i) => (
+                ? openArcs.map((ar, i) => (
                     <CornerFrame
                       key={ar.id}
                       id={ar.id}
@@ -787,7 +821,7 @@ export function V3StarExperience({
                         >
                           {ar.value}
                         </span>
-                        <div className="flex flex-col gap-1.5">
+                        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                           <span className="text-xs tracking-[0.18em]" style={{ color: V3_RED }}>
                             {ar.roleUp}
                           </span>
@@ -839,6 +873,70 @@ export function V3StarExperience({
                   ))
                 : null}
 
+              {viewingPreview && lockedArcs.length > 0 ? (
+                <div
+                  id="unlock-rest"
+                  className="relative flex flex-col gap-4 overflow-hidden p-[clamp(16px,3vw,36px)]"
+                  style={{ border: "1.5px solid #B99353", color: V3_INK, background: V3_CARD, scrollMarginTop: 90 }}
+                >
+                  <span className="text-xs font-bold tracking-[0.16em] text-[#B99353]">{t("starPage.unlockRestEyebrow")}</span>
+                  <span className="font-[Forum,serif] text-[clamp(24px,2.6vw,32px)] font-medium leading-tight">
+                    {t("starPage.unlockRestTitle", { name: act.name })}
+                  </span>
+                  <span className="text-base leading-relaxed text-[#5B5566]">{t("starPage.unlockRestLead")}</span>
+                  <div className="flex flex-wrap gap-2">
+                    {lockedArcs.map((ar) => (
+                      <span
+                        key={ar.id}
+                        className="flex items-center gap-2 border border-[rgba(26,26,26,.12)] px-3 py-2 text-sm"
+                        style={{ color: V3_INK }}
+                      >
+                        <V2LockIcon />
+                        {t("points.arcana", { arcana, value: ar.value })} · {ar.role}
+                      </span>
+                    ))}
+                  </div>
+                  <div className="flex w-full flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
+                    {previewPrice?.soldSeparately ? (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => requestUnlock(active as SphereId)}
+                        className="relative z-[1] min-h-[54px] w-full touch-manipulation px-[26px] py-4 text-[15px] uppercase tracking-[0.1em] sm:w-auto"
+                        style={{
+                          background: SPHERE_TINT[active as SphereId].a1,
+                          color: SPHERE_TINT[active as SphereId].ink,
+                          border: "none",
+                          cursor: "pointer"
+                        }}
+                      >
+                        {busy ? "…" : t("starPage.openRestPrice", { price: previewPrice.formatted })}
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => requestUnlock(active as SphereId)}
+                        className={`${V3_BTN_RED} min-h-[54px] w-full px-[26px] py-4 text-[15px] uppercase tracking-[0.1em] sm:w-auto`}
+                      >
+                        {busy ? "…" : t("starPage.openRest")}
+                      </button>
+                    )}
+                    {model.showBundle && model.bundle && nOpen < 5 ? (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => goCheckout(model.bundle!.sku)}
+                        className="relative z-[1] min-h-11 bg-transparent p-2 text-sm text-[#6E6878] underline underline-offset-4"
+                      >
+                        {t("v2.unlockAllShort", { price: model.bundle.formatted })}
+                      </button>
+                    ) : null}
+                  </div>
+                  {payError ? <p className="text-sm text-red-700">{payError}</p> : null}
+                </div>
+              ) : null}
+
               {patterns.length > 0 ? (
                 <section className="flex flex-col gap-4 p-8">
                   <span className="text-[11px] font-bold tracking-[0.16em] text-[#B99353]">{t("starPage.patternsEyebrow")}</span>
@@ -858,102 +956,23 @@ export function V3StarExperience({
                 </section>
               ) : null}
 
-              {offerNext && model.nextSphere && nextTint ? (
-                <div
-                  className="relative flex flex-col gap-4 overflow-hidden p-[clamp(16px,3vw,36px)] lg:flex-row lg:flex-wrap lg:gap-6"
-                  style={{ border: "1.5px solid #B99353", color: V3_INK }}
-                >
-                  <div
-                    className="pointer-events-none absolute inset-0"
-                    style={{
-                      background: "repeating-conic-gradient(from 0deg at 90% 10%,rgba(217,165,92,.08) 0deg 5deg,transparent 5deg 16deg)"
-                    }}
-                  />
-                  <div className="relative aspect-[2/1] w-full overflow-hidden rounded-[26px] lg:order-last lg:aspect-auto lg:min-h-[240px] lg:w-auto lg:flex-[1_1_240px]">
-                    <SphereArt sphere={model.nextSphere} variant="next" />
-                  </div>
-                  <div className="relative z-[1] flex min-w-0 flex-col items-start gap-4 lg:flex-[1_1_320px]">
-                    <span className="text-xs font-bold tracking-[0.16em] text-[#B99353]">{t("starPage.nextStep")}</span>
-                    <div className="flex items-center gap-3.5">
-                      <span className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-none bg-[#F8EACB]">
-                        <V2MiniStar zones={[model.spheres[model.nextSphere].zone]} size={26} />
-                      </span>
-                      <span className="font-[Forum,serif] text-[clamp(24px,2.6vw,32px)] font-medium leading-tight">
-                        {model.spheres[model.nextSphere].name}
-                      </span>
-                    </div>
-                    <span className="text-[15px] leading-relaxed text-[#6E6878]">{t("starPage.lead")}</span>
-                    <span className="text-base leading-relaxed text-[#5B5566]">{model.spheres[model.nextSphere].purpose}</span>
-                    <div className="flex w-full flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
-                      {model.prices[model.nextSphere]?.soldSeparately ? (
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onPointerUp={(e) => {
-                            if (e.pointerType === "mouse" && e.button !== 0) return;
-                            e.preventDefault();
-                            e.stopPropagation();
-                            const sku = model.prices[model.nextSphere!]?.sku;
-                            if (!sku || busy) return;
-                            void goCheckout(sku);
-                          }}
-                          onClick={(e) => {
-                            e.preventDefault();
-                            e.stopPropagation();
-                          }}
-                          className="relative z-[1] min-h-[54px] w-full touch-manipulation px-[26px] py-4 text-[15px] uppercase tracking-[0.1em] text-white [-webkit-tap-highlight-color:transparent] sm:w-auto"
-                          style={{ background: nextTint.a1, color: nextTint.ink, border: "none", cursor: "pointer", touchAction: "manipulation" }}
-                        >
-                          {busy ? "…" : t("starPage.openSpherePrice", { price: model.prices[model.nextSphere].formatted })}
-                        </button>
-                      ) : null}
-                      {model.showBundle && model.bundle && nOpen < 5 ? (
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() => goCheckout(model.bundle!.sku)}
-                          className="relative z-[1] min-h-11 bg-transparent p-2 text-sm text-[#6E6878] underline underline-offset-4"
-                        >
-                          {t("v2.unlockAllShort", { price: model.bundle.formatted })}
-                        </button>
-                      ) : null}
-                    </div>
-                    <PayHint
-                      saved={model.savedCard}
-                      onNewCard={
-                        busy
-                          ? undefined
-                          : () =>
-                              goCheckout(
-                                model.prices[model.nextSphere!]?.soldSeparately
-                                  ? model.prices[model.nextSphere!].sku
-                                  : (model.bundle?.sku ?? ""),
-                                false
-                              )
-                      }
-                      className="text-sm text-[#6E6878]"
-                      buttonClassName="bg-transparent p-0 text-sm font-semibold text-[#B99353] underline underline-offset-4"
-                    />
-                    {payError ? <p className="text-sm text-red-700">{payError}</p> : null}
-                    <p className="text-[11px] leading-relaxed text-[#6B6461]">{t("legal.disclaimer")}</p>
-                  </div>
-                </div>
-              ) : null}
-
-              {nextOpen && nextId ? (
-                <div className="flex flex-wrap items-center gap-5 p-7">
+              {goNextSphere && nextId ? (
+                <div className="flex flex-wrap items-center gap-5 p-7" style={{ background: V3_CARD }}>
                   <span className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-none bg-white">
                     <V2MiniStar zones={[model.spheres[nextId].zone]} size={26} />
                   </span>
                   <div className="flex min-w-[200px] flex-1 flex-col gap-1">
                     <span className="text-xs font-bold tracking-[0.16em] opacity-70">{t("starPage.further")}</span>
                     <span className="font-[Forum,serif] text-[28px] font-medium">{model.spheres[nextId].name}</span>
+                    {!nextOpen ? (
+                      <span className="text-sm text-[#6E6878]">{t("starPage.nextPreviewHint")}</span>
+                    ) : null}
                   </div>
                   <button
                     type="button"
                     onClick={() => {
-                      setActive(nextId);
-                      scrollTo("decode");
+                      onSphere(nextId);
+                      requestAnimationFrame(() => scrollTo("decode"));
                     }}
                     className={`${V3_BTN_RED} min-h-[52px] px-6 py-4 text-[15px] font-bold uppercase tracking-[0.1em]`}
                   >
@@ -1080,6 +1099,13 @@ export function V3StarExperience({
                             placeholder={t("offer.passwordPlaceholder")}
                             className="min-h-12 rounded-[14px] border border-[rgba(26,26,26,.10)] bg-[#F6F3F3] px-4 text-sm"
                           />
+                          <Link
+                            href="/forgot-password"
+                            className="self-start text-sm font-semibold no-underline"
+                            style={{ color: V3_RED }}
+                          >
+                            {t("offer.passwordRequiredHint")}
+                          </Link>
                         </>
                       ) : (
                         <button type="button" onClick={() => setNeedsPassword(true)} className="self-start bg-transparent py-1 text-sm font-bold">

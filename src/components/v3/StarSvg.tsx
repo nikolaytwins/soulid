@@ -55,10 +55,12 @@ function Lock({ x, y, s, color }: { x: number; y: number; s: number; color: stri
 }
 
 function zoneState(sphere: SphereId, active: SphereId | null, unlocked: Set<SphereId>, next: SphereId | null): ZoneState {
-  if (active && sphere === active && unlocked.has(sphere)) return "active";
+  // Active allowed before full purchase (free apex on unpaid spheres). First sphere is unlocked.
+  if (active && sphere === active) return "active";
   if (unlocked.has(sphere)) return "open";
+  // Next to buy fully: dashed outline. Other unpaid spheres stay browsable (not grey locks).
   if (sphere === next) return "next";
-  return "locked";
+  return "open";
 }
 
 /** v3 star — matches Soul Star Расшифровка v5 HTML (thin gold mesh, red active outline, numbers outside tips). */
@@ -140,7 +142,8 @@ export function V2StarSvg(props: Props) {
     const C1 = I[(i + 4) % 5];
     const C2 = I[i];
     const st = zoneState(sphere, props.activeSphere, unlocked, props.nextSphere);
-    const vis = st === "active" || st === "open";
+    // Numbers stay visible in every sphere — one free apex, rest gated in the reading.
+    const vis = true;
     const hov = props.hoverZone === i;
     const S1 = lerp(A, C1, 0.7);
     const S2 = lerp(A, C2, 0.7);
@@ -148,8 +151,14 @@ export function V2StarSvg(props: Props) {
     const cen: Pt = [(A[0] + C1[0] + C2[0]) / 3, (A[1] + C1[1] + C2[1]) / 3];
     const ev = {
       onClick: () => props.onSphere(sphere),
-      onMouseEnter: () => props.onHoverZone(i),
-      onMouseLeave: () => props.onHoverZone(null),
+      onMouseEnter: () => {
+        props.onHoverZone(i);
+        props.onHoverTip({ kind: "apex", zone: i });
+      },
+      onMouseLeave: () => {
+        props.onHoverZone(null);
+        props.onHoverTip(null);
+      },
       style: { cursor: "pointer" as const }
     };
 
@@ -408,7 +417,8 @@ export function V2StarSvg(props: Props) {
   O.forEach((p, i) => {
     const sphere = ZONE_TO_SPHERE[i];
     const st = zoneState(sphere, props.activeSphere, unlocked, props.nextSphere);
-    const vis = st === "active" || st === "open";
+    // Apex number is the free preview arcana — always visible.
+    const vis = true;
     const ev = {
       onClick: () => props.onSphere(sphere),
       onMouseEnter: () => props.onHoverZone(i),

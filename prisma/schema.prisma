@@ -95,7 +95,11 @@ model Product {
   sphere      String?
   kind        String   @default("sphere")
   sortOrder   Int      @default(0)
+  /** Price in RUB kopecks (minor units). */
   priceAmount Int
+  /** Price in USD cents (minor units). */
+  priceAmountUsd Int    @default(0)
+  /** Legacy / checkout fallback; live display picks RUB vs USD by locale. */
   currency    String   @default("RUB")
   isActive    Boolean  @default(true)
   isFree      Boolean  @default(false)
@@ -310,4 +314,31 @@ model SiteSetting {
   value String
 
   @@map("site_settings")
+}
+
+/// Book → ChatGPT/OpenClaw ingest pipeline (agent fills Interpretation rows).
+/// OpenClaw is not wired in-app; it polls /api/agent/ingest/* with AGENT_INGEST_TOKEN.
+model ContentIngestJob {
+  id            String    @id @default(cuid())
+  status        String    @default("queued")
+  fileName      String
+  mimeType      String    @default("application/octet-stream")
+  filePath      String
+  fileSize      Int       @default(0)
+  localeHint    String    @default("ru")
+  targetLocales String    @default("[\"ru\"]")
+  fillMode      String    @default("empty_or_demo")
+  notes         String    @default("")
+  agentNotes    String    @default("")
+  claimedAt     DateTime?
+  claimedBy     String?
+  progressJson  String    @default("{}")
+  error         String    @default("")
+  createdById   String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  completedAt   DateTime?
+
+  @@index([status, createdAt])
+  @@map("content_ingest_jobs")
 }

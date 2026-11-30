@@ -13,7 +13,7 @@ function LoginForm() {
   const t = useTranslations("auth");
   const params = useSearchParams();
   const locale = String(useParams().locale ?? "ru");
-  const next = safeNextPath(params.get("next"), `/${locale}`);
+  const next = safeNextPath(params.get("next"), `/${locale}/account`);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -23,10 +23,16 @@ function LoginForm() {
     e.preventDefault();
     setPending(true);
     setError("");
-    const res = await signIn("credentials", { email, password, redirect: false, callbackUrl: next });
-    setPending(false);
-    if (res?.error) {
-      const code = (res as { code?: string }).code ?? res.error;
+    const emailNorm = email.trim().toLowerCase();
+    const res = await signIn("credentials", {
+      email: emailNorm,
+      password,
+      redirect: false,
+      callbackUrl: next
+    });
+    if (res?.error || res?.ok === false) {
+      setPending(false);
+      const code = (res as { code?: string }).code ?? res?.error;
       setError(code === "blocked" ? t("blocked") : t("invalid"));
       return;
     }

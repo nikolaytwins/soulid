@@ -3,7 +3,10 @@
 import { useEffect, useMemo, useRef, useState, useTransition, type CSSProperties } from "react";
 import { useTranslations } from "next-intl";
 import { Link, useRouter } from "@/i18n/routing";
+import { signIn } from "next-auth/react";
 import {
+  changeEmailAction,
+  changePasswordAction,
   createStarAction,
   deleteAccountAction,
   deleteStarAction,
@@ -16,6 +19,7 @@ import { STAR_RELATIONS, type StarRelation } from "@/lib/domain/relations";
 import { ZONE_TO_SPHERE, type SphereId, type StarResult } from "@/lib/engine";
 import { PayHint } from "@/components/pay/PayHint";
 import { cardLabel } from "@/lib/payments/card-label";
+import { SUPPORT_EMAIL } from "@/lib/domain/catalog";
 import { SPHERE_TINT, V3_BTN_RED, V3_GOLD, V3_INK, V3_NEU, V3_RED, V3_FONT_DISPLAY } from "@/lib/v3";
 import { V2StarSvg } from "./StarSvg";
 import { V2LockIcon, V2MiniStar } from "./TriangleSvg";
@@ -66,10 +70,11 @@ export function V3Cabinet({
   purchases,
   savedCards = [],
   initialStarId,
-  paidToast
+  paidToast,
+  initialSheet = null
 }: {
   locale: string;
-  user: { name: string; email: string; initials: string; role: string };
+  user: { name: string; email: string; initials: string; role: string; hasPassword: boolean };
   stars: CabinetStarData[];
   order: SphereId[];
   sphereNames: Record<SphereId, string>;
@@ -78,19 +83,39 @@ export function V3Cabinet({
   savedCards?: { id: string; brand: string; last4: string }[];
   initialStarId: string | null;
   paidToast: string | null;
+  initialSheet?: null | "profile";
 }) {
   const t = useTranslations("account");
   const router = useRouter();
   const [selectedId, setSelectedId] = useState<string | null>(initialStarId ?? stars[0]?.id ?? null);
-  const [sheet, setSheet] = useState<null | "create" | "edit" | "profile" | "purchases" | "support">(null);
+  // Default: stars list (no sheet). Profile opens via menu / ?sheet=profile.
+  const [sheet, setSheet] = useState<null | "create" | "edit" | "profile" | "purchases" | "support">(
+    initialSheet ?? null
+  );
   const [form, setForm] = useState({ name: "", date: "", rel: "partner" as StarRelation });
   const [profileName, setProfileName] = useState(user.name);
+  const [profileEmail, setProfileEmail] = useState(user.email);
+  const [hasPassword, setHasPassword] = useState(user.hasPassword);
+  const [emailCurrentPassword, setEmailCurrentPassword] = useState("");
+  const [passwordCurrent, setPasswordCurrent] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [deleteConfirm, setDeleteConfirm] = useState("");
   const [err, setErr] = useState("");
   const [toast, setToast] = useState<string | null>(paidToast);
   const [pending, start] = useTransition();
   const [cards, setCards] = useState(savedCards);
   const tt = useRef<number | null>(null);
+
+  useEffect(() => {
+    setProfileName(user.name);
+    setProfileEmail(user.email);
+    setHasPassword(user.hasPassword);
+  }, [user.name, user.email, user.hasPassword]);
+
+  useEffect(() => {
+    if (initialSheet === "profile") setSheet("profile");
+  }, [initialSheet]);
 
   const cur = stars.find((s) => s.id === selectedId) ?? stars[0] ?? null;
   const missionLabel: [string, string] = [starLabels.missionTop, starLabels.missionBottom];
@@ -181,6 +206,7 @@ export function V3Cabinet({
 
   function removeStar() {
     if (!cur) return;
+    if (!window.confirm(t("confirmDeleteStar", { name: cur.name }))) return;
     const data = new FormData();
     data.set("id", cur.id);
     start(async () => {
@@ -205,21 +231,94 @@ export function V3Cabinet({
         setErr(res.error === "confirm" ? t("deleteConfirmErr") : t("errGeneric"));
         return;
       }
-      window.location.href = `/${locale}/v2`;
+      window.location.href = `/${locale}`;
     });
   }
 
   function saveProfile() {
-    const data = new FormData();
-    data.set("name", profileName);
+    setErr("");
+    const nameData = new FormData();
+    nameData.set("name", profileName);
+    const emailChanged = profileEmail.trim().toLowerCase() !== user.email.toLowerCase();
     start(async () => {
-      const res = await saveProfileNameAction(data);
-      if (!res.ok) {
+      const nameRes = await saveProfileNameAction(nameData);
+      if (!nameRes.ok) {
         setErr(t("errName"));
         return;
       }
-      close();
+      if (emailChanged) {
+        const emailData = new FormData();
+        emailData.set("email", profileEmail);
+        emailData.set("currentPassword", emailCurrentPassword);
+        const emailRes = await changeEmailAction(emailData);
+        if (!emailRes.ok) {
+          setErr(
+            emailRes.error === "taken"
+              ? t("errEmailTaken")
+              : emailRes.error === "password"
+                ? t("errCurrentPassword")
+                : emailRes.error === "email"
+                  ? t("errEmail")
+                  : t("errGeneric")
+          );
+          return;
+        }
+        if (emailRes.needRelogin && emailCurrentPassword) {
+          await signIn("credentials", {
+            email: emailRes.email,
+            password: emailCurrentPassword,
+            redirect: false
+          });
+        }
+        setEmailCurrentPassword("");
+      }
       flash(t("toastProfile"));
+      router.refresh();
+    });
+  }
+
+  function savePassword() {
+    setErr("");
+    if (newPassword.length < 6) {
+      setErr(t("errPasswordWeak"));
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setErr(t("errPasswordMismatch"));
+      return;
+    }
+    if (hasPassword && passwordCurrent.length < 6) {
+      setErr(t("errCurrentPassword"));
+      return;
+    }
+    const data = new FormData();
+    data.set("currentPassword", passwordCurrent);
+    data.set("password", newPassword);
+    data.set("confirm", confirmPassword);
+    start(async () => {
+      const res = await changePasswordAction(data);
+      if (!res.ok) {
+        setErr(
+          res.error === "password"
+            ? t("errCurrentPassword")
+            : res.error === "mismatch"
+              ? t("errPasswordMismatch")
+              : res.error === "weak"
+                ? t("errPasswordWeak")
+                : t("errGeneric")
+        );
+        return;
+      }
+      await signIn("credentials", {
+        email: user.email,
+        password: newPassword,
+        redirect: false
+      });
+      setPasswordCurrent("");
+      setNewPassword("");
+      setConfirmPassword("");
+      setHasPassword(true);
+      flash(t("toastPassword"));
       router.refresh();
     });
   }
@@ -280,6 +379,15 @@ export function V3Cabinet({
           >
             {t("menuSupport")}
           </button>
+          {user.role === "admin" ? (
+            <Link
+              href="/admin"
+              className="flex min-h-11 items-center rounded-none bg-white px-4 py-2.5 text-sm font-bold no-underline"
+              style={{ color: V3_GOLD }}
+            >
+              {t("menuAdmin")}
+            </Link>
+          ) : null}
           <button
             type="button"
             onClick={openCreate}
@@ -576,7 +684,7 @@ export function V3Cabinet({
                 >
                   {sheet === "edit" ? t("save") : t("build")}
                 </button>
-                {sheet === "edit" && cur?.canDelete ? (
+                {sheet === "edit" && cur ? (
                   <button type="button" onClick={removeStar} className="min-h-11 bg-transparent text-sm font-bold text-[#A4472F]">
                     {t("deleteStar")}
                   </button>
@@ -588,13 +696,90 @@ export function V3Cabinet({
               <>
                 <label className="flex flex-col gap-2">
                   <span className="text-[13px] font-bold">{t("fieldName")}</span>
-                  <input value={profileName} onChange={(e) => setProfileName(e.target.value)} className={inputClass} />
+                  <input value={profileName} onChange={(e) => setProfileName(e.target.value)} className={inputClass} autoComplete="name" />
                 </label>
                 <label className="flex flex-col gap-2">
-                  <span className="text-[13px] font-bold">Email</span>
-                  <input value={user.email} readOnly className={`${inputClass} opacity-70`} />
+                  <span className="text-[13px] font-bold">{t("fieldEmail")}</span>
+                  <input
+                    type="email"
+                    value={profileEmail}
+                    onChange={(e) => setProfileEmail(e.target.value)}
+                    className={inputClass}
+                    autoComplete="email"
+                  />
                 </label>
-                <div className="flex flex-col gap-2">
+                {profileEmail.trim().toLowerCase() !== user.email.toLowerCase() && hasPassword ? (
+                  <label className="flex flex-col gap-2">
+                    <span className="text-[13px] font-bold">{t("fieldCurrentPassword")}</span>
+                    <input
+                      type="password"
+                      value={emailCurrentPassword}
+                      onChange={(e) => setEmailCurrentPassword(e.target.value)}
+                      className={inputClass}
+                      autoComplete="current-password"
+                      placeholder={t("passwordForEmailHint")}
+                    />
+                  </label>
+                ) : null}
+                {err && sheet === "profile" ? <span className="text-sm font-bold text-[#A4472F]">{err}</span> : null}
+                <button
+                  type="button"
+                  onClick={saveProfile}
+                  disabled={pending}
+                  className={`${V3_BTN_RED} min-h-[54px] rounded-none py-4 text-[15px] font-bold`}
+                >
+                  {t("save")}
+                </button>
+
+                <div className="mt-2 flex flex-col gap-3 border-t border-[rgba(43,26,51,.08)] pt-4">
+                  <span className="text-[13px] font-bold">{hasPassword ? t("changePassword") : t("setPassword")}</span>
+                  {hasPassword ? (
+                    <label className="flex flex-col gap-2">
+                      <span className="text-[13px] font-bold text-[#6B6461]">{t("fieldCurrentPassword")}</span>
+                      <input
+                        type="password"
+                        value={passwordCurrent}
+                        onChange={(e) => setPasswordCurrent(e.target.value)}
+                        className={inputClass}
+                        autoComplete="current-password"
+                      />
+                    </label>
+                  ) : null}
+                  <label className="flex flex-col gap-2">
+                    <span className="text-[13px] font-bold text-[#6B6461]">{t("fieldNewPassword")}</span>
+                    <input
+                      type="password"
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      className={inputClass}
+                      autoComplete="new-password"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-2">
+                    <span className="text-[13px] font-bold text-[#6B6461]">{t("fieldConfirmPassword")}</span>
+                    <input
+                      type="password"
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      className={inputClass}
+                      autoComplete="new-password"
+                    />
+                  </label>
+                  {err ? <span className="text-sm font-bold text-[#A4472F]">{err}</span> : null}
+                  <button
+                    type="button"
+                    onClick={savePassword}
+                    disabled={pending || newPassword.length < 6}
+                    className={`${V3_BTN_RED} min-h-12 rounded-none py-3 text-[15px] font-bold`}
+                  >
+                    {hasPassword ? t("savePassword") : t("setPassword")}
+                  </button>
+                  <Link href="/forgot-password" className="text-center text-sm font-semibold no-underline" style={{ color: V3_INK }}>
+                    {t("forgotPassword")}
+                  </Link>
+                </div>
+
+                <div className="mt-2 flex flex-col gap-2 border-t border-[rgba(43,26,51,.08)] pt-4">
                   <span className="text-[13px] font-bold">{t("savedCard")}</span>
                   {cards.length === 0 ? <p className="m-0 text-sm text-[#6B6461]">{t("noSavedCard")}</p> : null}
                   {cards.map((c) => (
@@ -618,23 +803,11 @@ export function V3Cabinet({
                     </div>
                   ))}
                 </div>
-                {err ? <span className="text-sm font-bold text-[#A4472F]">{err}</span> : null}
-                <button
-                  type="button"
-                  onClick={saveProfile}
-                  disabled={pending}
-                  className={`${V3_BTN_RED} min-h-[54px] rounded-none py-4 text-[15px] font-bold`}
-                >
-                  {t("save")}
-                </button>
-                <Link href="/forgot-password" className="text-center text-sm font-semibold">
-                  {t("changePassword")}
-                </Link>
                 <a href="/api/me/export" className="text-center text-sm font-semibold">
                   {t("exportData")}
                 </a>
                 <p className="text-[13px] leading-relaxed text-[#6B6461]">{t("deleteLead")}</p>
-                <input value={deleteConfirm} onChange={(e) => setDeleteConfirm(e.target.value)} placeholder={user.email} className={inputClass} />
+                <input value={deleteConfirm} onChange={(e) => setDeleteConfirm(e.target.value)} placeholder={profileEmail} className={inputClass} />
                 <button type="button" onClick={wipeAccount} disabled={pending} className="min-h-11 bg-transparent text-sm font-bold text-[#A4472F]">
                   {t("deleteAccount")}
                 </button>
@@ -665,7 +838,7 @@ export function V3Cabinet({
               <>
                 <p className="text-[15px] leading-relaxed text-[#4A4441]">{t("supportBody")}</p>
                 <a
-                  href="mailto:hello@soulstar.local"
+                  href={`mailto:${SUPPORT_EMAIL}`}
                   className={`${V3_BTN_RED} flex min-h-[54px] items-center justify-center rounded-none py-4 text-center text-[15px] font-bold no-underline`}
                 >
                   {t("supportCta")}

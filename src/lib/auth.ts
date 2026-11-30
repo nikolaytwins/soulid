@@ -79,6 +79,20 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         token.role = (user as { role?: string }).role ?? "user";
         token.locale = (user as { locale?: string }).locale ?? "ru";
       }
+      // Keep role/email in sync with DB (promote/demote, email change) without re-login.
+      if (token.sub) {
+        const db = await prisma.user.findUnique({
+          where: { id: token.sub },
+          select: { role: true, email: true, locale: true, blockedAt: true }
+        });
+        if (!db || db.blockedAt) {
+          token.role = "user";
+        } else {
+          token.role = db.role;
+          token.email = db.email;
+          token.locale = db.locale;
+        }
+      }
       return token;
     },
     async session({ session, token }) {

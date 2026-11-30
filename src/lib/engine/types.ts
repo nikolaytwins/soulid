@@ -106,7 +106,7 @@ export const SPHERE_META: Record<
 
 /**
  * Outer bridges between spheres are shared edge numbers.
- * Role inside a sphere triangle: left base = ancestral program, right base = fatal error
+ * Role inside a sphere triangle: left base = fatal error, right base = ancestral program
  * (in every sphere). Inner points stay ordinary sphere arcana.
  */
 export const BRIDGE_KIND: Record<BridgeId, Extract<PointKind, "ancestral_program" | "fatal_error">> = {
@@ -120,7 +120,7 @@ export const BRIDGE_KIND: Record<BridgeId, Extract<PointKind, "ancestral_program
 export function sphereSlotKind(_sphere: SphereId, point: SpherePointId): PointKind {
   if (point === "apex") return "apex";
   if (point === "innerLeft" || point === "innerRight" || point === "innerBottom") return "past_life";
-  if (point === "rightBase") return "fatal_error";
+  if (point === "leftBase") return "fatal_error";
   return "ancestral_program";
 }
 

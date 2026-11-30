@@ -51,4 +51,8 @@ describe("paid reading gate", () => {
     expect(entitlementIsReadable({ sphere: "money", source: "admin", purchase: null }, new Set())).toBe(true);
     expect(entitlementIsReadable({ sphere: "money", source: "hack", purchase: null }, new Set())).toBe(false);
   });
+
+  it("opens the starter (first) sphere without a free product flag", () => {
+    expect(entitlementIsReadable({ sphere: "personality", source: "starter", purchase: null }, new Set())).toBe(true);
+  });
 });
