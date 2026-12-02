@@ -404,17 +404,16 @@ export function V3StarExperience({
   const missionWords = t("starPage.soulMission").split(" ");
   const missionLabel: [string, string] = [missionWords[0] ?? "Миссия", missionWords.slice(1).join(" ") || "души"];
   const ancestralOpenAny = ancestralReadings.some((a) => !a.locked);
-  const ancestralChip: "a" | "o" | "l" = viewingAncestral ? "a" : ancestralOpenAny ? "o" : "l";
+  /** Ancestral/fatal are not sold as spheres — don't tint the tab when partly open. */
+  const ancestralChip: "a" | "l" = viewingAncestral ? "a" : "l";
   const fatalOpenAny = fatalReadings.some((a) => !a.locked);
-  const fatalChip: "a" | "o" | "l" = viewingFatal ? "a" : fatalOpenAny ? "o" : "l";
-  const fatalChipStyle: Record<"a" | "o" | "l", React.CSSProperties> = {
+  const fatalChip: "a" | "l" = viewingFatal ? "a" : "l";
+  const fatalChipStyle: Record<"a" | "l", React.CSSProperties> = {
     a: { background: V3_RED, color: "#FFFFFF" },
-    o: { background: "rgba(225,32,32,.12)", color: V3_INK },
     l: { background: "transparent", color: "#6B6461", fontWeight: 600 }
   };
-  const ancestralChipStyle: Record<"a" | "o" | "l", React.CSSProperties> = {
-    a: { background: V3_GOLD, color: "#FFFFFF" },
-    o: { background: "rgba(185,147,83,.22)", color: V3_INK },
+  const ancestralChipStyle: Record<"a" | "l", React.CSSProperties> = {
+    a: { background: V3_RED, color: "#FFFFFF" },
     l: { background: "transparent", color: "#6B6461", fontWeight: 600 }
   };
   const missionChip: "a" | "o" | "x" | "l" = viewingMission && missionOpen ? "a" : missionOpen ? "o" : !model.nextSphere ? "x" : "l";
@@ -866,7 +865,7 @@ export function V3StarExperience({
             >
               <span
                 className="h-2 w-2 shrink-0 rounded-none"
-                style={{ background: ancestralChip === "a" ? "#FFFFFF" : ancestralChip === "l" ? "#D9D4DE" : V3_GOLD }}
+                style={{ background: ancestralChip === "a" ? "#FFFFFF" : "#D9D4DE" }}
               />
               {t("starPage.ancestralPrograms")}
               {!ancestralOpenAny ? <V2LockIcon /> : null}
@@ -879,7 +878,7 @@ export function V3StarExperience({
             >
               <span
                 className="h-2 w-2 shrink-0 rounded-none"
-                style={{ background: fatalChip === "a" ? "#FFFFFF" : fatalChip === "l" ? "#D9D4DE" : V3_RED }}
+                style={{ background: fatalChip === "a" ? "#FFFFFF" : "#D9D4DE" }}
               />
               {t("starPage.fatalError")}
               {!fatalOpenAny ? <V2LockIcon /> : null}
@@ -1764,7 +1763,7 @@ function AncestralPanel({
   return (
     <>
       <div className="flex items-center gap-4">
-        <span className="flex h-[60px] w-[60px] shrink-0 items-center justify-center rounded-none bg-[#B99353] text-[22px] font-extrabold" style={{ color: V3_INK }}>
+        <span className="flex h-[60px] w-[60px] shrink-0 items-center justify-center rounded-none bg-[#E12020] text-[22px] font-extrabold text-white">
           {value}
         </span>
         <span className="font-[Forum,serif] text-[28px] font-medium leading-tight">{t("points.ancestral")}</span>
