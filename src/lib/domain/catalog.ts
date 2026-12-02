@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/db";
 
 export const RECOMMENDATION_SKU = "personal_recommendation";
+export const FATAL_ERROR_SKU = "sphere_fatal_error";
 
 /** Public support inbox (cabinet “Write us”). */
 export const SUPPORT_EMAIL = process.env.SUPPORT_EMAIL?.trim() || "Blot.92@mail.ru";
@@ -99,6 +100,48 @@ export function productName(
 export async function getSetting(key: string, fallback = ""): Promise<string> {
   const row = await prisma.siteSetting.findUnique({ where: { key } });
   return row?.value ?? fallback;
+}
+
+export async function ensureFatalErrorProduct() {
+  const existing = await prisma.product.findFirst({
+    where: { OR: [{ sku: FATAL_ERROR_SKU }, { sphere: "fatalError", kind: "sphere" }] },
+    include: { translations: true }
+  });
+  await prisma.unlockRule.deleteMany({ where: { sphere: "fatalError" } });
+  if (existing) return existing;
+  return prisma.product.create({
+    data: {
+      sku: FATAL_ERROR_SKU,
+      sphere: "fatalError",
+      kind: "sphere",
+      sortOrder: 50,
+      priceAmount: 249000,
+      priceAmountUsd: 2500,
+      currency: "RUB",
+      isActive: true,
+      isFree: false,
+      translations: {
+        create: [
+          {
+            locale: "ru",
+            name: "Роковая ошибка",
+            description: "Нижняя точка внутреннего пятиугольника. Отдельная сфера: одна расшифровка на значение аркана."
+          },
+          {
+            locale: "en",
+            name: "Fatal error",
+            description: "The bottom inner-pentagon point. A separate sphere: one reading per arcana value."
+          },
+          {
+            locale: "ar",
+            name: "الخطأ القدري",
+            description: "النقطة السفلى للخماسي الداخلي. مجال منفصل: تفسير واحد لكل قيمة أركان."
+          }
+        ]
+      }
+    },
+    include: { translations: true }
+  });
 }
 
 export async function ensureRecommendationProduct() {

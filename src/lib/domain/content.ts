@@ -236,46 +236,57 @@ export function contentParagraphs(block: ContentBlock): string[] {
   return [block.lead, ...block.paragraphs].filter((p): p is string => Boolean(p?.trim()));
 }
 
-/** Section hover copy written by the expert (not an arcana reading). Empty until filled. */
-export async function getHoverIntro(sphere: string, locale: string): Promise<ContentBlock | null> {
-  const locales = locale === "en" ? ["en"] : [locale, "en"];
-  for (const loc of locales) {
-    const row = await prisma.interpretation.findUnique({
-      where: {
-        sphere_point_arcanaValue_locale: {
-          sphere,
-          point: HOVER_INTRO_POINT,
-          arcanaValue: HOVER_INTRO_ARCANA,
-          locale: loc
-        }
+async function hoverIntroRow(sphere: string, point: string, locale: string) {
+  return prisma.interpretation.findUnique({
+    where: {
+      sphere_point_arcanaValue_locale: {
+        sphere,
+        point,
+        arcanaValue: HOVER_INTRO_ARCANA,
+        locale
       }
-    });
-    if (!row) continue;
-    const block = parseInterpretationRow(row);
-    if (isMeaningfulContent(block)) return block;
+    }
+  });
+}
+
+/** Expert hover copy for one gold inner-pentagon point. Empty until filled. */
+export async function getHoverIntro(sphere: string, point: string, locale: string): Promise<ContentBlock | null> {
+  const locales = locale === "en" ? ["en"] : [locale, "en"];
+  const points = point === HOVER_INTRO_POINT ? [HOVER_INTRO_POINT] : [point, HOVER_INTRO_POINT];
+  for (const loc of locales) {
+    for (const slot of points) {
+      const row = await hoverIntroRow(sphere, slot, loc);
+      if (!row) continue;
+      const block = parseInterpretationRow(row);
+      if (isMeaningfulContent(block)) return block;
+    }
   }
   return null;
 }
 
 const EMPTY_PLAIN = JSON.stringify({ paragraphs: [""] });
 
+const HOVER_INTRO_SLOTS = [
+  ...ANCESTRAL_BRIDGE_IDS.map((point) => ({ sphere: ANCESTRAL_CONTENT_SPHERE, point })),
+  { sphere: FATAL_CONTENT_SPHERE, point: FATAL_BRIDGE_ID }
+] as const;
+
 export async function ensureHoverIntroCatalog(): Promise<void> {
   const locales = ["ru", "en", "ar"] as const;
-  const spheres = [ANCESTRAL_CONTENT_SPHERE, FATAL_CONTENT_SPHERE] as const;
-  for (const sphere of spheres) {
+  for (const slot of HOVER_INTRO_SLOTS) {
     for (const locale of locales) {
       await prisma.interpretation.upsert({
         where: {
           sphere_point_arcanaValue_locale: {
-            sphere,
-            point: HOVER_INTRO_POINT,
+            sphere: slot.sphere,
+            point: slot.point,
             arcanaValue: HOVER_INTRO_ARCANA,
             locale
           }
         },
         create: {
-          sphere,
-          point: HOVER_INTRO_POINT,
+          sphere: slot.sphere,
+          point: slot.point,
           arcanaValue: HOVER_INTRO_ARCANA,
           locale,
           title: "",
@@ -286,6 +297,37 @@ export async function ensureHoverIntroCatalog(): Promise<void> {
         },
         update: {}
       });
+    }
+  }
+
+  for (const locale of locales) {
+    for (const sphere of [ANCESTRAL_CONTENT_SPHERE, FATAL_CONTENT_SPHERE] as const) {
+      const shared = await hoverIntroRow(sphere, HOVER_INTRO_POINT, locale);
+      if (!shared) continue;
+      const sharedBlock = parseInterpretationRow(shared);
+      if (!isMeaningfulContent(sharedBlock)) continue;
+      const targets = HOVER_INTRO_SLOTS.filter((s) => s.sphere === sphere);
+      for (const slot of targets) {
+        const current = await hoverIntroRow(sphere, slot.point, locale);
+        if (current && isMeaningfulContent(parseInterpretationRow(current))) continue;
+        await prisma.interpretation.update({
+          where: {
+            sphere_point_arcanaValue_locale: {
+              sphere,
+              point: slot.point,
+              arcanaValue: HOVER_INTRO_ARCANA,
+              locale
+            }
+          },
+          data: {
+            title: shared.title,
+            body: shared.body,
+            contentType: shared.contentType,
+            isDemo: shared.isDemo,
+            origin: shared.origin
+          }
+        });
+      }
     }
   }
 }

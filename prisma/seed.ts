@@ -162,6 +162,42 @@ async function main() {
     }
   }
 
+  const fatal = await prisma.product.create({
+    data: {
+      sku: "sphere_fatal_error",
+      sphere: "fatalError",
+      kind: "sphere",
+      sortOrder: 50,
+      priceAmount: 249000,
+      priceAmountUsd: 2500,
+      currency: "RUB",
+      isFree: false,
+      isActive: true
+    }
+  });
+  await prisma.productTranslation.createMany({
+    data: [
+      {
+        productId: fatal.id,
+        locale: "ru",
+        name: "Роковая ошибка",
+        description: "Нижняя точка внутреннего пятиугольника. Отдельная сфера: одна расшифровка на значение аркана."
+      },
+      {
+        productId: fatal.id,
+        locale: "en",
+        name: "Fatal error",
+        description: "The bottom inner-pentagon point. A separate sphere: one reading per arcana value."
+      },
+      {
+        productId: fatal.id,
+        locale: "ar",
+        name: "الخطأ القدري",
+        description: "النقطة السفلى للخماسي الداخلي. مجال منفصل: تفسير واحد لكل قيمة أركان."
+      }
+    ]
+  });
+
   const bundle = await prisma.product.create({
     data: {
       sku: "unlock_everything",

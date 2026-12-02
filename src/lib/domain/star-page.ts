@@ -15,10 +15,12 @@ import {
   getUnlockOrder,
   getUnlockedSpheres,
   isAncestralReadable,
+  isFatalUnlocked,
   isPointReadable,
   nextPurchasable
 } from "@/lib/domain/access";
 import {
+  ensureFatalErrorProduct,
   ensureRecommendationProduct,
   formatProductPrice,
   resolveProductMoney,
@@ -62,6 +64,8 @@ export type StarPageModel = {
   nextSphere: SphereId | null;
   spheres: Record<SphereId, SphereCopy>;
   prices: Record<SphereId, { sku: string; amount: number; formatted: string; isFree: boolean; soldSeparately: boolean }>;
+  fatalUnlocked: boolean;
+  fatalPrice: { sku: string; amount: number; formatted: string; isFree: boolean; soldSeparately: boolean } | null;
   bundle: { sku: string; amount: number; formatted: string } | null;
   showBundle: boolean;
   loggedIn: boolean;
@@ -130,13 +134,30 @@ export async function loadStarPage(profileId: string, locale: string, userId: st
   const unlockedSet = await getUnlockedSpheres(profileId);
   if (!userId) {
     const free = await prisma.product.findMany({ where: { isFree: true, kind: "sphere" } });
-    for (const p of free) if (p.sphere) unlockedSet.add(p.sphere as SphereId);
+    for (const p of free) {
+      if (p.sphere && (SPHERE_IDS as readonly string[]).includes(p.sphere)) unlockedSet.add(p.sphere as SphereId);
+    }
   }
   const unlocked = order.filter((s) => unlockedSet.has(s));
   const nextSphere = nextPurchasable(order, unlockedSet);
 
   await ensureRecommendationProduct();
+  await ensureFatalErrorProduct();
   const products = await prisma.product.findMany({ include: { translations: true } });
+  const fatalUnlocked = await isFatalUnlocked(profileId);
+  const fatalProduct = products.find((p) => p.sphere === "fatalError" && p.kind === "sphere");
+  const fatalPrice = fatalProduct
+    ? (() => {
+        const money = resolveProductMoney(fatalProduct, locale);
+        return {
+          sku: fatalProduct.sku,
+          amount: money.amount,
+          formatted: formatProductPrice(fatalProduct, locale),
+          isFree: fatalProduct.isFree,
+          soldSeparately: isIndividuallySold(fatalProduct)
+        };
+      })()
+    : null;
   const prices = {} as StarPageModel["prices"];
   const spheres = {} as Record<SphereId, SphereCopy>;
 
@@ -224,6 +245,8 @@ export async function loadStarPage(profileId: string, locale: string, userId: st
     nextSphere,
     spheres,
     prices,
+    fatalUnlocked,
+    fatalPrice,
     bundle: bundleProd
       ? {
           sku: bundleProd.sku,
@@ -349,10 +372,10 @@ export async function loadFatalArcs(
   star: StarResult,
   locale: string,
   labels: { fatal: string },
-  fullyUnlocked: ReadonlySet<string>
+  fatalUnlocked: boolean
 ): Promise<ArcReading[]> {
   const point = star.bridges[FATAL_BRIDGE_ID];
-  const locked = !isAncestralReadable(point.spheres, fullyUnlocked);
+  const locked = !fatalUnlocked;
   const content = locked ? null : await getFatalInterpretation({ value: point.value, locale });
   return [
     {

@@ -327,7 +327,7 @@ export async function adminGrantSphereAction(form: FormData) {
   const admin = await requireAdmin();
   if (!admin) return;
   const { ADMIN_ENTITLEMENT_SOURCE, grantSpheres, getUnlockOrder } = await import("@/lib/domain/access");
-  const { SPHERE_IDS } = await import("@/lib/engine");
+  const { FATAL_CONTENT_SPHERE, SPHERE_IDS } = await import("@/lib/engine");
   const profileId = String(form.get("profileId") ?? "");
   const action = String(form.get("action") ?? "");
   const profile = await prisma.birthProfile.findUnique({ where: { id: profileId } });
@@ -341,11 +341,11 @@ export async function adminGrantSphereAction(form: FormData) {
     return;
   }
 
-  let spheres: (typeof SPHERE_IDS)[number][] = [];
+  let spheres: string[] = [];
   if (action === "all") {
     spheres = [...order];
-  } else if ((SPHERE_IDS as readonly string[]).includes(action)) {
-    spheres = [action as (typeof SPHERE_IDS)[number]];
+  } else if ((SPHERE_IDS as readonly string[]).includes(action) || action === FATAL_CONTENT_SPHERE) {
+    spheres = [action];
   } else {
     return;
   }

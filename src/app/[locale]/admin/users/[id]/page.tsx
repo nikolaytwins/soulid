@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { Link } from "@/i18n/routing";
 import { getTranslations } from "next-intl/server";
-import { SPHERE_IDS } from "@/lib/engine";
+import { FATAL_CONTENT_SPHERE, SPHERE_IDS } from "@/lib/engine";
 import { formatDob } from "@/lib/domain/star-page";
 import { LtrText } from "@/components/ui/LtrText";
 import { formatMoney, productName } from "@/lib/domain/catalog";
@@ -86,7 +86,10 @@ export default async function AdminUserCard({
   const saveBtn = "v3-btn-red rounded-none px-4 py-2.5 text-sm font-semibold";
   const noticeKind = notice ? NOTICES[notice] : undefined;
 
-  const sphereActions = SPHERE_IDS.map((sid) => ({ action: sid, label: t("unlockSphere", { name: sphereName(sid) }) }));
+  const sphereActions = [
+    ...SPHERE_IDS.map((sid) => ({ action: sid, label: t("unlockSphere", { name: sphereName(sid) }) })),
+    { action: FATAL_CONTENT_SPHERE, label: t("unlockSphere", { name: sphereName(FATAL_CONTENT_SPHERE) }) }
+  ];
 
   return (
     <div className="flex flex-col gap-8">
@@ -217,7 +220,10 @@ export default async function AdminUserCard({
                       <LtrText>{formatDob(profile.dateOfBirth, locale)}</LtrText>
                     </div>
                     <div className="text-xs text-faint">
-                      {t("openCount", { n: open.size, total: SPHERE_IDS.length })}
+                      {t("openCount", {
+                        n: SPHERE_IDS.filter((sid) => open.has(sid)).length,
+                        total: SPHERE_IDS.length
+                      })}
                     </div>
                   </div>
                   <Link href={`/star/${profile.id}`} className="text-sm font-semibold text-[#B99353]">
@@ -225,7 +231,7 @@ export default async function AdminUserCard({
                   </Link>
                 </div>
                 <div className="mt-3 flex flex-wrap gap-1.5">
-                  {SPHERE_IDS.map((sid) => (
+                  {[...SPHERE_IDS, FATAL_CONTENT_SPHERE].map((sid) => (
                     <span
                       key={sid}
                       className={`rounded-none px-2.5 py-1 text-xs font-semibold ${

@@ -5,7 +5,14 @@ import { loadPatternReadings } from "@/lib/domain/patterns";
 import { SHOW_COMBINATIONS } from "@/lib/domain/features";
 import { V3StarExperience } from "@/components/v3/StarExperience";
 import { getHoverIntro, getInterpretation } from "@/lib/domain/content";
-import { ANCESTRAL_CONTENT_SPHERE, FATAL_CONTENT_SPHERE, SPHERE_IDS, type SphereId } from "@/lib/engine";
+import {
+  ANCESTRAL_BRIDGE_IDS,
+  ANCESTRAL_CONTENT_SPHERE,
+  FATAL_BRIDGE_ID,
+  FATAL_CONTENT_SPHERE,
+  SPHERE_IDS,
+  type SphereId
+} from "@/lib/engine";
 import { getTranslations } from "next-intl/server";
 import type { ArcReading } from "@/lib/domain/star-page";
 import { listNavStars } from "@/lib/domain/nav-stars";
@@ -48,11 +55,14 @@ export default async function StarPage({
     unlockedSet,
     Object.fromEntries(SPHERE_IDS.map((id) => [id, model.spheres[id].name])) as Record<SphereId, string>
   );
-  const fatalReadings = await loadFatalArcs(model.star, locale, { fatal: t("fatal") }, unlockedSet);
-  const [ancestralIntro, fatalIntro] = await Promise.all([
-    getHoverIntro(ANCESTRAL_CONTENT_SPHERE, locale),
-    getHoverIntro(FATAL_CONTENT_SPHERE, locale)
+  const fatalReadings = await loadFatalArcs(model.star, locale, { fatal: t("fatal") }, model.fatalUnlocked);
+  const [ancestralIntroEntries, fatalIntro] = await Promise.all([
+    Promise.all(
+      ANCESTRAL_BRIDGE_IDS.map(async (bridge) => [bridge, await getHoverIntro(ANCESTRAL_CONTENT_SPHERE, bridge, locale)] as const)
+    ),
+    getHoverIntro(FATAL_CONTENT_SPHERE, FATAL_BRIDGE_ID, locale)
   ]);
+  const ancestralIntros = Object.fromEntries(ancestralIntroEntries);
   const allOpen = model.unlocked.length >= 5;
   const missionContent = allOpen
     ? await getInterpretation({
@@ -82,7 +92,7 @@ export default async function StarPage({
       model={model}
       readings={readings}
       ancestralReadings={ancestralReadings}
-      ancestralIntro={ancestralIntro}
+      ancestralIntros={ancestralIntros}
       fatalReadings={fatalReadings}
       fatalIntro={fatalIntro}
       missionReading={missionReading}

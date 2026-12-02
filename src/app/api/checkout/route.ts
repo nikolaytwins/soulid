@@ -11,6 +11,7 @@ import {
 } from "@/lib/domain/access";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
+import { SPHERE_IDS, type SphereId } from "@/lib/engine";
 import { isIndividuallySold, productName, resolveProductMoney } from "@/lib/domain/catalog";
 import { rateLimit, clientIp } from "@/lib/rate-limit";
 import { analyticsFromCookies, trackEvent, newEventId } from "@/lib/analytics";
@@ -63,9 +64,25 @@ export async function POST(req: Request) {
     if (!isIndividuallySold(product)) {
       return NextResponse.json({ error: "Sphere is only available in the complete package" }, { status: 400 });
     }
-    const next = nextPurchasable(order, unlocked);
-    if (next !== product.sphere) {
-      return NextResponse.json({ error: "Sphere is not the next available purchase" }, { status: 400 });
+    const inSequence = (SPHERE_IDS as readonly string[]).includes(product.sphere);
+    const already = inSequence
+      ? unlocked.has(product.sphere as SphereId)
+      : Boolean(
+          await prisma.entitlement.findUnique({
+            where: { profileId_sphere: { profileId: profile.id, sphere: product.sphere } }
+          })
+        );
+    if (already) {
+      return NextResponse.json({
+        url: `${process.env.APP_URL ?? new URL(req.url).origin}/${session.user.locale ?? "ru"}/star/${profile.id}?paid=1`,
+        paid: true
+      });
+    }
+    if (inSequence) {
+      const next = nextPurchasable(order, unlocked);
+      if (next !== product.sphere) {
+        return NextResponse.json({ error: "Sphere is not the next available purchase" }, { status: 400 });
+      }
     }
   }
   if (product.kind === "bundle" && remainingSpheres(order, unlocked).length === 0) {

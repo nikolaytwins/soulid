@@ -104,7 +104,7 @@ export async function loadSessionReading(params: {
     allOpen,
     Object.fromEntries(SPHERE_IDS.map((id) => [id, spheres[id].name])) as Record<SphereId, string>
   );
-  const fatal = await loadFatalArcs(star, locale, { fatal: params.labels.fatal }, allOpen);
+  const fatal = await loadFatalArcs(star, locale, { fatal: params.labels.fatal }, true);
 
   const missionContent = await getInterpretation({
     sphere: "soulMission",

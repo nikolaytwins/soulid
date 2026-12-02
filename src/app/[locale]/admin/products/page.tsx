@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/db";
 import { getTranslations } from "next-intl/server";
-import { productName } from "@/lib/domain/catalog";
+import { ensureFatalErrorProduct, productName } from "@/lib/domain/catalog";
+import { SPHERE_IDS } from "@/lib/engine";
 import { UnlockOrder } from "./unlock-order";
 import { PriceRow, accessFromProduct } from "./price-row";
 import { SphereCopyForm } from "./sphere-copy-form";
@@ -10,24 +11,28 @@ export const dynamic = "force-dynamic";
 export default async function AdminProducts({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   const t = await getTranslations("admin");
+  await ensureFatalErrorProduct();
   const [products, rules] = await Promise.all([
     prisma.product.findMany({ include: { translations: true }, orderBy: { sortOrder: "asc" } }),
     prisma.unlockRule.findMany({ orderBy: { sortOrder: "asc" } })
   ]);
   const spheres = products.filter((p) => p.kind === "sphere");
+  const sequenceSpheres = spheres.filter((p) => p.sphere && (SPHERE_IDS as readonly string[]).includes(p.sphere));
   const bundles = products.filter((p) => p.kind !== "sphere");
   const label = (p: (typeof products)[number]) => productName(p, locale)?.name ?? p.sku;
 
-  const orderItems = rules.map((r) => {
-    const product = spheres.find((p) => p.sphere === r.sphere);
-    const access = product ? accessFromProduct(product) : ("paid" as const);
-    return {
-      id: r.id,
-      name: product ? label(product) : r.sphere,
-      free: access === "free",
-      locked: access === "locked"
-    };
-  });
+  const orderItems = rules
+    .filter((r) => (SPHERE_IDS as readonly string[]).includes(r.sphere))
+    .map((r) => {
+      const product = sequenceSpheres.find((p) => p.sphere === r.sphere);
+      const access = product ? accessFromProduct(product) : ("paid" as const);
+      return {
+        id: r.id,
+        name: product ? label(product) : r.sphere,
+        free: access === "free",
+        locked: access === "locked"
+      };
+    });
 
   return (
     <div className="flex flex-col gap-10">
@@ -77,7 +82,7 @@ export default async function AdminProducts({ params }: { params: Promise<{ loca
               amountUsd={Math.round((p.priceAmountUsd ?? 0) / 100)}
               access={accessFromProduct(p)}
               kind={p.kind}
-              hint={p.sphere === "health" ? t("healthGiftHint") : undefined}
+              hint={p.sphere === "health" ? t("healthGiftHint") : p.sphere === "fatalError" ? t("fatalPaidHint") : undefined}
             />
           ))}
         </div>

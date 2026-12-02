@@ -43,6 +43,7 @@ type Panel =
   | { type: "ancestral"; j: number }
   | { type: "fatal"; j: number }
   | { type: "offer"; k: SphereId }
+  | { type: "fatalOffer" }
   | { type: "blocked"; k: SphereId }
   | { type: "mission" };
 
@@ -62,7 +63,7 @@ export function V3StarExperience({
   model,
   readings,
   ancestralReadings,
-  ancestralIntro = null,
+  ancestralIntros = {},
   fatalReadings,
   fatalIntro = null,
   missionReading,
@@ -74,7 +75,7 @@ export function V3StarExperience({
   model: StarPageModel;
   readings: Record<SphereId, ArcReading[]>;
   ancestralReadings: ArcReading[];
-  ancestralIntro?: ContentBlock | null;
+  ancestralIntros?: Partial<Record<string, ContentBlock | null>>;
   fatalReadings: ArcReading[];
   fatalIntro?: ContentBlock | null;
   missionReading: ArcReading | null;
@@ -154,6 +155,16 @@ export function V3StarExperience({
     setHoverTip(null);
   }
 
+  function requestFatalUnlock() {
+    trackClient("locked_sphere_clicked", { profileId: model.profileId, payload: { sphere: "fatalError" } });
+    trackClient("unlock_intent", { profileId: model.profileId, payload: { sphere: "fatalError" } });
+    if (model.fatalPrice?.sku) setPendingSku(model.fatalPrice.sku);
+    setPanel({ type: "fatalOffer" });
+    setWhy(false);
+    setHoverPt(null);
+    setHoverTip(null);
+  }
+
   function onSphere(k: SphereId) {
     // Every sphere is browsable — apex is free; remaining arcana unlock with purchase.
     setActive(k);
@@ -192,13 +203,20 @@ export function V3StarExperience({
   }
 
   function onPoint(j: number) {
+    const bridge = BRIDGES[j];
+    if (BRIDGE_KIND[bridge] === "fatal_error") {
+      setHoverPt(null);
+      setHoverTip(null);
+      setActive("fatalError");
+      setPanel(model.fatalUnlocked ? { type: "fatal", j } : null);
+      return;
+    }
     const ks = ptSpheres(j);
     const open = ks.filter((s) => unlocked.has(s));
     if (!open.length) {
       const prefer = model.nextSphere && ks.includes(model.nextSphere) ? model.nextSphere : ks[0];
       return requestUnlock(prefer);
     }
-    const bridge = BRIDGES[j];
     setHoverPt(null);
     setHoverTip(null);
     if (BRIDGE_KIND[bridge] === "ancestral_program") {
@@ -253,7 +271,8 @@ export function V3StarExperience({
         const email = extra?.email?.trim() || payEmail.trim();
         if (!email) {
           setPayError(t("offer.emailRequired"));
-          if (model.nextSphere && sku !== model.recommendation?.sku) setPanel({ type: "offer", k: model.nextSphere });
+          if (sku === model.fatalPrice?.sku) setPanel({ type: "fatalOffer" });
+          else if (model.nextSphere && sku !== model.recommendation?.sku) setPanel({ type: "offer", k: model.nextSphere });
           setBusy(false);
           return;
         }
@@ -330,8 +349,12 @@ export function V3StarExperience({
 
   async function goCheckout(sku: string, useSavedMethod = true) {
     if (busy || !sku) return;
-    if (!model.loggedIn && panel?.type !== "offer") {
+    if (!model.loggedIn && panel?.type !== "offer" && panel?.type !== "fatalOffer") {
       setPendingSku(sku);
+      if (sku === model.fatalPrice?.sku) {
+        setPanel({ type: "fatalOffer" });
+        return;
+      }
       if (model.nextSphere) setPanel({ type: "offer", k: model.nextSphere });
       return;
     }
@@ -367,7 +390,7 @@ export function V3StarExperience({
             zone: 2
           }
         : model.spheres[active as SphereId];
-  const sectionIntro = viewingAncestral ? ancestralIntro : viewingFatal ? fatalIntro : null;
+  const sectionIntro = viewingFatal ? fatalIntro : null;
   const sectionIntroTitle = sectionIntro?.title.trim() ?? "";
   const sectionIntroParas = sectionIntro ? introParagraphs(sectionIntro) : [];
   const showSectionIntroTitle = Boolean(sectionIntroTitle && sectionIntroTitle.toUpperCase() !== act.name.toUpperCase());
@@ -404,7 +427,7 @@ export function V3StarExperience({
   const missionWords = t("starPage.soulMission").split(" ");
   const missionLabel: [string, string] = [missionWords[0] ?? "Миссия", missionWords.slice(1).join(" ") || "души"];
   const ancestralOpenAny = ancestralReadings.some((a) => !a.locked);
-  /** Ancestral/fatal are not sold as spheres — don't tint the tab when partly open. */
+  /** Extra tabs stay unselected until clicked — no gold “open” tint. */
   const ancestralChip: "a" | "l" = viewingAncestral ? "a" : "l";
   const fatalOpenAny = fatalReadings.some((a) => !a.locked);
   const fatalChip: "a" | "l" = viewingFatal ? "a" : "l";
@@ -468,13 +491,13 @@ export function V3StarExperience({
           ? t("points.clickReadAncestral")
           : t("points.opensWith", { name: model.spheres[ks[0]].name })
         : fatal
-          ? open
+          ? model.fatalUnlocked
             ? t("points.clickReadFatal")
-            : t("points.opensWith", { name: model.spheres[ks[0]].name })
+            : t("points.opensPaid")
           : open && ctx
             ? t("points.clickRead", { name: model.spheres[ctx].name })
             : t("points.opensWith", { name: model.spheres[ks[0]].name });
-      const intro = ancestral ? ancestralIntro : fatal ? fatalIntro : null;
+      const intro = ancestral ? ancestralIntros[bridge] ?? null : fatal ? fatalIntro : null;
       if (intro) {
         introTitle = intro.title.trim();
         introParas = introParagraphs(intro);
@@ -997,7 +1020,7 @@ export function V3StarExperience({
                   >
                     {fullyOpen
                       ? `✓ ${t("starPage.openedBadge")}`
-                      : viewingPreview || ((viewingAncestral || viewingFatal) && lockedArcs.length > 0)
+                      : viewingPreview || (viewingAncestral && lockedArcs.length > 0)
                         ? t("starPage.previewBadge")
                         : t("starPage.lockedBadge")}
                   </span>
@@ -1034,7 +1057,10 @@ export function V3StarExperience({
                   className="relative flex flex-col gap-4 overflow-hidden p-[clamp(16px,3vw,36px)]"
                   style={{ border: "1.5px solid #B99353", color: V3_INK, background: V3_CARD, scrollMarginTop: 90 }}
                 >
-                  <span className="text-xs font-bold tracking-[0.16em] text-[#B99353]">{t("starPage.fatalError")}</span>
+                  <span className="text-xs font-bold tracking-[0.16em] text-[#B99353]">{t("starPage.unlockRestEyebrow")}</span>
+                  <span className="font-[Forum,serif] text-[clamp(24px,2.6vw,32px)] font-medium leading-tight">
+                    {t("starPage.fatalUnlockTitle")}
+                  </span>
                   <span className="text-base leading-relaxed text-[#5B5566]">{t("starPage.fatalUnlockLead")}</span>
                   <div className="flex flex-wrap gap-2">
                     {lockedArcs.map((ar) => (
@@ -1048,6 +1074,19 @@ export function V3StarExperience({
                       </span>
                     ))}
                   </div>
+                  {model.fatalPrice?.soldSeparately ? (
+                    <div className="flex w-full flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={requestFatalUnlock}
+                        className={`${V3_BTN_RED} min-h-[54px] w-full px-[26px] py-4 text-[15px] uppercase tracking-[0.1em] sm:w-auto`}
+                      >
+                        {busy ? "…" : t("starPage.openSpherePrice", { price: model.fatalPrice.formatted })}
+                      </button>
+                    </div>
+                  ) : null}
+                  {payError ? <p className="text-sm text-red-700">{payError}</p> : null}
                 </div>
               ) : null}
 
@@ -1226,6 +1265,8 @@ export function V3StarExperience({
                     ? t("points.pointEyebrow", { arcana, value: model.star.bridges[BRIDGES[panel.j]].value })
                     : panel.type === "offer"
                       ? t("offer.nextEyebrow", { n: model.order.indexOf(panel.k) + 1 })
+                      : panel.type === "fatalOffer"
+                        ? t("offer.fatalEyebrow")
                       : panel.type === "mission"
                         ? t("offer.center")
                         : t("offer.sphereOf", { n: model.order.indexOf(panel.k) + 1 })}
@@ -1254,11 +1295,17 @@ export function V3StarExperience({
               ) : null}
 
               {panel.type === "ancestral" ? (
-                <AncestralPanel model={model} j={panel.j} ancestralReadings={ancestralReadings} t={t} />
+                <AncestralPanel
+                  model={model}
+                  j={panel.j}
+                  ancestralReadings={ancestralReadings}
+                  intro={ancestralIntros[BRIDGES[panel.j]] ?? null}
+                  t={t}
+                />
               ) : null}
 
               {panel.type === "fatal" ? (
-                <FatalPanel model={model} j={panel.j} fatalReadings={fatalReadings} t={t} />
+                <FatalPanel model={model} j={panel.j} fatalReadings={fatalReadings} intro={fatalIntro} t={t} />
               ) : null}
 
               {panel.type === "offer" ? (
@@ -1358,6 +1405,100 @@ export function V3StarExperience({
                         ? undefined
                         : () =>
                             goCheckout(pendingSku || skuForSphere(panel.k) || model.prices[panel.k].sku, false)
+                    }
+                    className="text-sm text-[#6E6878]"
+                    buttonClassName="bg-transparent p-0 text-sm font-semibold text-[#B99353] underline underline-offset-4"
+                  />
+                  <p className="text-[11px] leading-relaxed text-[#6B6461]">{t("legal.disclaimer")}</p>
+                  <button type="button" onClick={close} className="min-h-11 bg-transparent text-sm text-[#6E6878]">
+                    {t("offer.notNow")}
+                  </button>
+                </>
+              ) : null}
+
+              {panel.type === "fatalOffer" ? (
+                <>
+                  <div
+                    className="flex items-center gap-3.5 rounded-none p-4"
+                    style={{ background: "#FFFFFF", border: `1.5px solid ${V3_GOLD}`, color: V3_INK }}
+                  >
+                    <div className="flex flex-col items-start gap-2">
+                      <span className="font-[Forum,serif] text-[28px] font-medium leading-none">
+                        {t("starPage.fatalError")}
+                      </span>
+                      <span className="rounded-none bg-white px-2.5 py-1 text-xs font-bold">{t("offer.available")}</span>
+                    </div>
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <span className="text-[15px] leading-relaxed text-[#5B5566]">{t("starPage.fatalUnlockLead")}</span>
+                    <span className="text-[15px] leading-relaxed text-[#5B5566]">{t("starPage.fatalErrorPurpose")}</span>
+                  </div>
+                  {model.fatalPrice ? (
+                    <div className="flex items-baseline justify-between border-t border-[rgba(26,26,26,.08)] pt-4">
+                      <span className="text-sm text-[#6E6878]">{t("offer.priceLabel")}</span>
+                      <span className="font-[Forum,serif] text-2xl font-medium">{model.fatalPrice.formatted}</span>
+                    </div>
+                  ) : null}
+                  {!model.loggedIn ? (
+                    <div className="flex flex-col gap-2">
+                      <span className="text-[13px] font-bold">{t("offer.emailTitle")}</span>
+                      <p className="text-sm leading-relaxed text-[#5B5566]">{t("offer.emailLead")}</p>
+                      <input
+                        type="email"
+                        autoComplete="email"
+                        required
+                        value={payEmail}
+                        onChange={(e) => setPayEmail(e.target.value)}
+                        placeholder={t("offer.emailPlaceholder")}
+                        className="v3-field rounded-none"
+                      />
+                      {needsPassword ? (
+                        <>
+                          <p className="text-sm text-[#5B5566]">{t("offer.passwordLead")}</p>
+                          <input
+                            type="password"
+                            autoComplete="current-password"
+                            value={payPassword}
+                            onChange={(e) => setPayPassword(e.target.value)}
+                            placeholder={t("offer.passwordPlaceholder")}
+                            className="v3-field rounded-none"
+                          />
+                          <Link
+                            href="/forgot-password"
+                            className="self-start text-sm font-semibold no-underline"
+                            style={{ color: V3_RED }}
+                          >
+                            {t("offer.passwordRequiredHint")}
+                          </Link>
+                        </>
+                      ) : (
+                        <button type="button" onClick={() => setNeedsPassword(true)} className="self-start bg-transparent py-1 text-sm font-bold">
+                          {t("offer.hasAccount")}
+                        </button>
+                      )}
+                    </div>
+                  ) : null}
+                  {payError ? <p className="text-sm text-red-700">{payError}</p> : null}
+                  {model.fatalPrice?.soldSeparately ? (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => {
+                        const sku = pendingSku || model.fatalPrice?.sku;
+                        if (!sku || busy) return;
+                        void goCheckout(sku);
+                      }}
+                      className={`${V3_BTN_RED} relative z-10 min-h-[54px] py-4 text-[15px] font-bold uppercase tracking-[0.1em]`}
+                    >
+                      {busy ? "…" : t("starPage.openSpherePrice", { price: model.fatalPrice.formatted })}
+                    </button>
+                  ) : null}
+                  <PayHint
+                    saved={model.savedCard}
+                    onNewCard={
+                      busy || !model.fatalPrice?.sku
+                        ? undefined
+                        : () => goCheckout(pendingSku || model.fatalPrice!.sku, false)
                     }
                     className="text-sm text-[#6E6878]"
                     buttonClassName="bg-transparent p-0 text-sm font-semibold text-[#B99353] underline underline-offset-4"
@@ -1748,11 +1889,13 @@ function AncestralPanel({
   model,
   j,
   ancestralReadings,
+  intro,
   t
 }: {
   model: StarPageModel;
   j: number;
   ancestralReadings: ArcReading[];
+  intro: ContentBlock | null;
   t: ReturnType<typeof useTranslations>;
 }) {
   const bridge = BRIDGES[j];
@@ -1760,6 +1903,7 @@ function AncestralPanel({
   const ks = model.star.bridges[bridge].spheres;
   const ar = ancestralReadings.find((a) => a.point === bridge);
   const content = ar?.content ?? null;
+  const introParas = intro ? introParagraphs(intro) : [];
   return (
     <>
       <div className="flex items-center gap-4">
@@ -1768,6 +1912,20 @@ function AncestralPanel({
         </span>
         <span className="font-[Forum,serif] text-[28px] font-medium leading-tight">{t("points.ancestral")}</span>
       </div>
+      {intro && (intro.title.trim() || introParas.length > 0) ? (
+        <div className="flex flex-col gap-2 border-b border-[rgba(185,147,83,.35)] pb-3">
+          {intro.title.trim() ? (
+            <span className="text-[18px] leading-tight" style={{ fontFamily: V3_FONT_DISPLAY }}>
+              {intro.title.trim()}
+            </span>
+          ) : null}
+          {introParas.map((p) => (
+            <span key={p.slice(0, 40)} className="text-pretty text-base leading-[1.75] text-[#5B5566]">
+              {p}
+            </span>
+          ))}
+        </div>
+      ) : null}
       {ks.length === 2 ? (
         <div className="text-[17px] font-bold leading-snug">
           {t("points.leadInAncestral", { a: model.spheres[ks[0]].name, b: model.spheres[ks[1]].name })}
@@ -1800,17 +1958,20 @@ function FatalPanel({
   model,
   j,
   fatalReadings,
+  intro,
   t
 }: {
   model: StarPageModel;
   j: number;
   fatalReadings: ArcReading[];
+  intro: ContentBlock | null;
   t: ReturnType<typeof useTranslations>;
 }) {
   const bridge = BRIDGES[j];
   const value = model.star.bridges[bridge].value;
   const ar = fatalReadings.find((a) => a.point === bridge);
   const content = ar?.content ?? null;
+  const introParas = intro ? introParagraphs(intro) : [];
   return (
     <>
       <div className="flex items-center gap-4">
@@ -1819,6 +1980,20 @@ function FatalPanel({
         </span>
         <span className="font-[Forum,serif] text-[28px] font-medium leading-tight">{t("points.fatal")}</span>
       </div>
+      {intro && (intro.title.trim() || introParas.length > 0) ? (
+        <div className="flex flex-col gap-2 border-b border-[rgba(185,147,83,.35)] pb-3">
+          {intro.title.trim() ? (
+            <span className="text-[18px] leading-tight" style={{ fontFamily: V3_FONT_DISPLAY }}>
+              {intro.title.trim()}
+            </span>
+          ) : null}
+          {introParas.map((p) => (
+            <span key={p.slice(0, 40)} className="text-pretty text-base leading-[1.75] text-[#5B5566]">
+              {p}
+            </span>
+          ))}
+        </div>
+      ) : null}
       <div className="text-[17px] font-bold leading-snug">{t("points.leadInFatal")}</div>
       {content?.type === "plain" ? (
         <>

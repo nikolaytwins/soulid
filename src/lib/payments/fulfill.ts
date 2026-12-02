@@ -28,11 +28,11 @@ export async function fulfillPaidPurchase(purchaseId: string): Promise<void> {
   const already = await prisma.entitlement.findMany({ where: { profileId: purchase.profileId } });
   const unlocked = new Set(already.map((e) => e.sphere as SphereId));
 
-  let spheres: SphereId[] = [];
+  let spheres: string[] = [];
   if (purchase.product.kind === "bundle") {
     spheres = remainingSpheres(order, unlocked);
   } else if (purchase.product.kind === "sphere" && purchase.product.sphere) {
-    spheres = [purchase.product.sphere as SphereId];
+    spheres = [purchase.product.sphere];
   }
 
   await grantSpheres({

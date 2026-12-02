@@ -1,6 +1,5 @@
 import { prisma } from "@/lib/db";
-import type { SphereId, SpherePointId } from "@/lib/engine";
-import { SPHERE_IDS } from "@/lib/engine";
+import { FATAL_CONTENT_SPHERE, SPHERE_IDS, type SphereId, type SpherePointId } from "@/lib/engine";
 import { entitlementIsReadable } from "@/lib/domain/access-gate";
 import { appendLedger } from "@/lib/ledger";
 
@@ -26,10 +25,28 @@ export function isAncestralReadable(
   return neighborSpheres.some((sphere) => fullyUnlocked.has(sphere));
 }
 
+export async function isFatalUnlocked(profileId: string): Promise<boolean> {
+  const [row, free] = await Promise.all([
+    prisma.entitlement.findUnique({
+      where: { profileId_sphere: { profileId, sphere: FATAL_CONTENT_SPHERE } },
+      include: { purchase: { select: { status: true, paidAt: true } } }
+    }),
+    prisma.product.findMany({
+      where: { isFree: true, isActive: true, sphere: FATAL_CONTENT_SPHERE },
+      select: { sphere: true }
+    })
+  ]);
+  const freeSpheres = new Set(free.map((p) => p.sphere).filter((s): s is string => Boolean(s)));
+  if (row) return entitlementIsReadable(row, freeSpheres);
+  return freeSpheres.has(FATAL_CONTENT_SPHERE);
+}
+
 export async function getUnlockOrder(): Promise<SphereId[]> {
   const rules = await prisma.unlockRule.findMany({ orderBy: { sortOrder: "asc" } });
-  if (rules.length === 0) return [...SPHERE_IDS];
-  return rules.map((r) => r.sphere as SphereId);
+  const ordered = rules
+    .map((r) => r.sphere)
+    .filter((id): id is SphereId => (SPHERE_IDS as readonly string[]).includes(id));
+  return ordered.length ? ordered : [...SPHERE_IDS];
 }
 
 export async function getUnlockedSpheres(profileId: string): Promise<Set<SphereId>> {
@@ -45,9 +62,11 @@ export async function getUnlockedSpheres(profileId: string): Promise<Set<SphereI
     getUnlockOrder()
   ]);
   const freeSpheres = new Set(free.map((p) => p.sphere).filter((s): s is string => Boolean(s)));
-  const unlocked = new Set(
-    rows.filter((row) => entitlementIsReadable(row, freeSpheres)).map((row) => row.sphere as SphereId)
-  );
+  const unlocked = new Set<SphereId>();
+  for (const row of rows) {
+    if (!(SPHERE_IDS as readonly string[]).includes(row.sphere)) continue;
+    if (entitlementIsReadable(row, freeSpheres)) unlocked.add(row.sphere as SphereId);
+  }
   // First sphere in the configured order is always fully open (guests + accounts).
   const starter = order[0];
   if (starter) unlocked.add(starter);
@@ -111,7 +130,7 @@ export const ADMIN_ENTITLEMENT_SOURCE = "admin";
 export async function grantSpheres(params: {
   userId: string;
   profileId: string;
-  spheres: SphereId[];
+  spheres: string[];
   purchaseId: string | null;
   source: string;
 }): Promise<void> {
