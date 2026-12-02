@@ -54,7 +54,7 @@ describe("demo placeholders follow the actual point type", () => {
     expect(demoPointKind("childMatrix", "innerLeft")).toBe("past_life");
     expect(demoPointLabel("childMatrix", "upbringing", "ru")).toBe("Рекомендация к воспитанию");
     expect(demoPointLabel("childMatrix", "apex", "ru")).toBe(ROLE.apex.ru);
-    expect(demoSphereName("childMatrix", "ru")).toBe("Детская матрица");
+    expect(demoSphereName("childMatrix", "ru")).toBe("Детская звезда");
     const raise = buildDemoInterpretation({ sphere: "childMatrix", point: "upbringing", value: 9, locale: "ru" });
     expect(raise.body).toContain("Рекомендация к воспитанию");
     expect(raise.body).not.toContain("Роковая ошибка");

@@ -198,6 +198,42 @@ async function main() {
     ]
   });
 
+  const ancestral = await prisma.product.create({
+    data: {
+      sku: "sphere_ancestral_programs",
+      sphere: "ancestralPrograms",
+      kind: "sphere",
+      sortOrder: 45,
+      priceAmount: 249000,
+      priceAmountUsd: 2500,
+      currency: "RUB",
+      isFree: false,
+      isActive: true
+    }
+  });
+  await prisma.productTranslation.createMany({
+    data: [
+      {
+        productId: ancestral.id,
+        locale: "ru",
+        name: "Родовые программы",
+        description: "Четыре точки внутреннего пятиугольника. Отдельная сфера: одна покупка открывает все четыре расшифровки."
+      },
+      {
+        productId: ancestral.id,
+        locale: "en",
+        name: "Ancestral programs",
+        description: "Four points of the inner pentagon. A separate sphere: one purchase opens all four readings."
+      },
+      {
+        productId: ancestral.id,
+        locale: "ar",
+        name: "برامج الأسلاف",
+        description: "أربع نقاط من الخماسي الداخلي. مجال منفصل: شراء واحد يفتح التفسيرات الأربعة."
+      }
+    ]
+  });
+
   const bundle = await prisma.product.create({
     data: {
       sku: "unlock_everything",

@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { Link } from "@/i18n/routing";
 import { getTranslations } from "next-intl/server";
-import { FATAL_CONTENT_SPHERE, SPHERE_IDS } from "@/lib/engine";
+import { ANCESTRAL_CONTENT_SPHERE, FATAL_CONTENT_SPHERE, SPHERE_IDS } from "@/lib/engine";
 import { formatDob } from "@/lib/domain/star-page";
 import { LtrText } from "@/components/ui/LtrText";
 import { formatMoney, productName } from "@/lib/domain/catalog";
@@ -88,6 +88,7 @@ export default async function AdminUserCard({
 
   const sphereActions = [
     ...SPHERE_IDS.map((sid) => ({ action: sid, label: t("unlockSphere", { name: sphereName(sid) }) })),
+    { action: ANCESTRAL_CONTENT_SPHERE, label: t("unlockSphere", { name: sphereName(ANCESTRAL_CONTENT_SPHERE) }) },
     { action: FATAL_CONTENT_SPHERE, label: t("unlockSphere", { name: sphereName(FATAL_CONTENT_SPHERE) }) }
   ];
 
@@ -231,7 +232,7 @@ export default async function AdminUserCard({
                   </Link>
                 </div>
                 <div className="mt-3 flex flex-wrap gap-1.5">
-                  {[...SPHERE_IDS, FATAL_CONTENT_SPHERE].map((sid) => (
+                  {[...SPHERE_IDS, ANCESTRAL_CONTENT_SPHERE, FATAL_CONTENT_SPHERE].map((sid) => (
                     <span
                       key={sid}
                       className={`rounded-none px-2.5 py-1 text-xs font-semibold ${

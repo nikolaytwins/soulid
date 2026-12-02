@@ -28,7 +28,7 @@ export function isAncestralBridgeId(id: string): id is AncestralBridgeId {
 export const FATAL_BRIDGE_ID = "p45" as const;
 export const FATAL_CONTENT_SPHERE = "fatalError" as const;
 
-/** Child matrix: talent readings + upbringing advice, stored apart from the adult star. */
+/** Child star: talent readings + upbringing advice, stored apart from the adult star. */
 export const CHILD_MATRIX_SPHERE = "childMatrix" as const;
 export const CHILD_TALENT_POINTS = ["apex", "innerLeft", "innerRight", "innerBottom"] as const;
 export type ChildTalentPoint = (typeof CHILD_TALENT_POINTS)[number];

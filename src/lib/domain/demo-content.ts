@@ -32,7 +32,7 @@ const SPHERE_NAME: Record<string, { ru: string; en: string; ar: string }> = {
   soulMission: { ru: "Миссия души", en: "Soul mission", ar: "مهمة الروح" },
   ancestralPrograms: { ru: "Родовые программы", en: "Ancestral programs", ar: "برامج الأسلاف" },
   fatalError: { ru: "Роковая ошибка", en: "Fatal error", ar: "الخطأ القدري" },
-  childMatrix: { ru: "Детская матрица", en: "Child matrix", ar: "مصفوفة الطفل" }
+  childMatrix: { ru: "Детская звезда", en: "Child star", ar: "نجمة الطفل" }
 };
 
 function loc(pack: { ru: string; en: string; ar: string }, locale: string): string {

@@ -1,5 +1,11 @@
 import { prisma } from "@/lib/db";
-import { FATAL_CONTENT_SPHERE, SPHERE_IDS, type SphereId, type SpherePointId } from "@/lib/engine";
+import {
+  ANCESTRAL_CONTENT_SPHERE,
+  FATAL_CONTENT_SPHERE,
+  SPHERE_IDS,
+  type SphereId,
+  type SpherePointId
+} from "@/lib/engine";
 import { entitlementIsReadable } from "@/lib/domain/access-gate";
 import { appendLedger } from "@/lib/ledger";
 
@@ -17,20 +23,28 @@ export function isPointReadable(sphere: SphereId, point: string, fullyUnlocked: 
   return point === FREE_PREVIEW_POINT;
 }
 
-export async function isFatalUnlocked(profileId: string): Promise<boolean> {
+export async function isExtraSphereUnlocked(profileId: string, sphere: string): Promise<boolean> {
   const [row, free] = await Promise.all([
     prisma.entitlement.findUnique({
-      where: { profileId_sphere: { profileId, sphere: FATAL_CONTENT_SPHERE } },
+      where: { profileId_sphere: { profileId, sphere } },
       include: { purchase: { select: { status: true, paidAt: true } } }
     }),
     prisma.product.findMany({
-      where: { isFree: true, isActive: true, sphere: FATAL_CONTENT_SPHERE },
+      where: { isFree: true, isActive: true, sphere },
       select: { sphere: true }
     })
   ]);
   const freeSpheres = new Set(free.map((p) => p.sphere).filter((s): s is string => Boolean(s)));
   if (row) return entitlementIsReadable(row, freeSpheres);
-  return freeSpheres.has(FATAL_CONTENT_SPHERE);
+  return freeSpheres.has(sphere);
+}
+
+export async function isFatalUnlocked(profileId: string): Promise<boolean> {
+  return isExtraSphereUnlocked(profileId, FATAL_CONTENT_SPHERE);
+}
+
+export async function isAncestralUnlocked(profileId: string): Promise<boolean> {
+  return isExtraSphereUnlocked(profileId, ANCESTRAL_CONTENT_SPHERE);
 }
 
 export async function getUnlockOrder(): Promise<SphereId[]> {

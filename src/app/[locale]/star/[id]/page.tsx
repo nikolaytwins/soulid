@@ -90,7 +90,7 @@ export default async function StarPage({
     model.star,
     locale,
     { ancestral: t("ancestral") },
-    unlockedSet,
+    model.ancestralUnlocked,
     Object.fromEntries(SPHERE_IDS.map((id) => [id, model.spheres[id].name])) as Record<SphereId, string>
   );
   const fatalReadings = await loadFatalArcs(model.star, locale, { fatal: t("fatal") }, model.fatalUnlocked);

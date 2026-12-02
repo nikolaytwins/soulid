@@ -101,7 +101,7 @@ export async function loadSessionReading(params: {
     star,
     locale,
     { ancestral: params.labels.ancestral },
-    allOpen,
+    true,
     Object.fromEntries(SPHERE_IDS.map((id) => [id, spheres[id].name])) as Record<SphereId, string>
   );
   const fatal = await loadFatalArcs(star, locale, { fatal: params.labels.fatal }, true);

@@ -19,13 +19,13 @@ import {
   ensureFreeEntitlements,
   getUnlockOrder,
   getUnlockedSpheres,
-  isAncestralReadable,
+  isAncestralUnlocked,
   isFatalUnlocked,
   isPointReadable,
   nextPurchasable
 } from "@/lib/domain/access";
 import {
-  ensureFatalErrorProduct,
+  ensureExtraSphereProducts,
   ensureRecommendationProduct,
   formatProductPrice,
   resolveProductMoney,
@@ -66,6 +66,38 @@ export type ArcReading = {
   locked: boolean;
 };
 
+export type ExtraSpherePrice = {
+  sku: string;
+  amount: number;
+  formatted: string;
+  isFree: boolean;
+  soldSeparately: boolean;
+};
+
+function extraProductPrice(
+  product:
+    | {
+        sku: string;
+        isFree: boolean;
+        kind: string;
+        isActive: boolean;
+        priceAmount: number;
+        priceAmountUsd?: number | null;
+      }
+    | undefined,
+  locale: string
+): ExtraSpherePrice | null {
+  if (!product) return null;
+  const money = resolveProductMoney(product, locale);
+  return {
+    sku: product.sku,
+    amount: money.amount,
+    formatted: formatProductPrice(product, locale),
+    isFree: product.isFree,
+    soldSeparately: isIndividuallySold(product)
+  };
+}
+
 export type StarPageModel = {
   profileId: string;
   isoDate: string;
@@ -77,9 +109,11 @@ export type StarPageModel = {
   unlocked: SphereId[];
   nextSphere: SphereId | null;
   spheres: Record<SphereId, SphereCopy>;
-  prices: Record<SphereId, { sku: string; amount: number; formatted: string; isFree: boolean; soldSeparately: boolean }>;
+  prices: Record<SphereId, ExtraSpherePrice>;
   fatalUnlocked: boolean;
-  fatalPrice: { sku: string; amount: number; formatted: string; isFree: boolean; soldSeparately: boolean } | null;
+  fatalPrice: ExtraSpherePrice | null;
+  ancestralUnlocked: boolean;
+  ancestralPrice: ExtraSpherePrice | null;
   bundle: { sku: string; amount: number; formatted: string } | null;
   showBundle: boolean;
   loggedIn: boolean;
@@ -156,22 +190,20 @@ export async function loadStarPage(profileId: string, locale: string, userId: st
   const nextSphere = nextPurchasable(order, unlockedSet);
 
   await ensureRecommendationProduct();
-  await ensureFatalErrorProduct();
+  await ensureExtraSphereProducts();
   const products = await prisma.product.findMany({ include: { translations: true } });
-  const fatalUnlocked = await isFatalUnlocked(profileId);
-  const fatalProduct = products.find((p) => p.sphere === "fatalError" && p.kind === "sphere");
-  const fatalPrice = fatalProduct
-    ? (() => {
-        const money = resolveProductMoney(fatalProduct, locale);
-        return {
-          sku: fatalProduct.sku,
-          amount: money.amount,
-          formatted: formatProductPrice(fatalProduct, locale),
-          isFree: fatalProduct.isFree,
-          soldSeparately: isIndividuallySold(fatalProduct)
-        };
-      })()
-    : null;
+  const [fatalUnlocked, ancestralUnlocked] = await Promise.all([
+    isFatalUnlocked(profileId),
+    isAncestralUnlocked(profileId)
+  ]);
+  const fatalPrice = extraProductPrice(
+    products.find((p) => p.sphere === "fatalError" && p.kind === "sphere"),
+    locale
+  );
+  const ancestralPrice = extraProductPrice(
+    products.find((p) => p.sphere === "ancestralPrograms" && p.kind === "sphere"),
+    locale
+  );
   const prices = {} as StarPageModel["prices"];
   const spheres = {} as Record<SphereId, SphereCopy>;
 
@@ -263,6 +295,8 @@ export async function loadStarPage(profileId: string, locale: string, userId: st
     prices,
     fatalUnlocked,
     fatalPrice,
+    ancestralUnlocked,
+    ancestralPrice,
     bundle: bundleProd
       ? {
           sku: bundleProd.sku,
@@ -362,14 +396,14 @@ export async function loadAncestralArcs(
   star: StarResult,
   locale: string,
   labels: { ancestral: string },
-  fullyUnlocked: ReadonlySet<string>,
+  ancestralUnlocked: boolean,
   sphereNames: Record<SphereId, string>
 ): Promise<ArcReading[]> {
   const out: ArcReading[] = [];
   for (const bridge of ANCESTRAL_BRIDGE_IDS) {
     const point = star.bridges[bridge];
     const pair = ancestralPairLabel(bridge, sphereNames);
-    const locked = !isAncestralReadable(point.spheres, fullyUnlocked);
+    const locked = !ancestralUnlocked;
     const content = locked ? null : await getAncestralInterpretation({ bridge, value: point.value, locale });
     out.push({
       id: `arc-ancestral-${bridge}`,

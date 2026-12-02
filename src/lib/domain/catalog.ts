@@ -2,6 +2,19 @@ import { prisma } from "@/lib/db";
 
 export const RECOMMENDATION_SKU = "personal_recommendation";
 export const FATAL_ERROR_SKU = "sphere_fatal_error";
+export const ANCESTRAL_PROGRAMS_SKU = "sphere_ancestral_programs";
+
+const EXTRA_SPHERE_KEYS = ["fatalError", "ancestralPrograms"] as const;
+
+/** Copy a paid sphere’s amounts as-is so extra SKUs follow the same currency as the rest. */
+export function extraSpherePricesFromTemplate(
+  paid: { priceAmount: number; priceAmountUsd: number | null } | null
+): { priceAmount: number; priceAmountUsd: number } {
+  const rub = paid?.priceAmount ?? 0;
+  const usd = paid?.priceAmountUsd ?? 0;
+  if (rub > 0 || usd > 0) return { priceAmount: rub, priceAmountUsd: usd };
+  return { priceAmount: 249000, priceAmountUsd: 2500 };
+}
 
 /** Public support inbox (cabinet “Write us”). */
 export const SUPPORT_EMAIL = process.env.SUPPORT_EMAIL?.trim() || "Blot.92@mail.ru";
@@ -102,25 +115,81 @@ export async function getSetting(key: string, fallback = ""): Promise<string> {
   return row?.value ?? fallback;
 }
 
-export async function ensureFatalErrorProduct() {
-  const paidSphere = await prisma.product.findFirst({
+type ExtraSphereSpec = {
+  sku: string;
+  sphere: string;
+  sortOrder: number;
+  translations: { locale: string; name: string; description: string }[];
+};
+
+const FATAL_ERROR_SPEC: ExtraSphereSpec = {
+  sku: FATAL_ERROR_SKU,
+  sphere: "fatalError",
+  sortOrder: 50,
+  translations: [
+    {
+      locale: "ru",
+      name: "Роковая ошибка",
+      description: "Нижняя точка внутреннего пятиугольника. Отдельная сфера: одна расшифровка на значение аркана."
+    },
+    {
+      locale: "en",
+      name: "Fatal error",
+      description: "The bottom inner-pentagon point. A separate sphere: one reading per arcana value."
+    },
+    {
+      locale: "ar",
+      name: "الخطأ القدري",
+      description: "النقطة السفلى للخماسي الداخلي. مجال منفصل: تفسير واحد لكل قيمة أركان."
+    }
+  ]
+};
+
+const ANCESTRAL_PROGRAMS_SPEC: ExtraSphereSpec = {
+  sku: ANCESTRAL_PROGRAMS_SKU,
+  sphere: "ancestralPrograms",
+  sortOrder: 45,
+  translations: [
+    {
+      locale: "ru",
+      name: "Родовые программы",
+      description: "Четыре точки внутреннего пятиугольника. Отдельная сфера: одна покупка открывает все четыре расшифровки."
+    },
+    {
+      locale: "en",
+      name: "Ancestral programs",
+      description: "Four points of the inner pentagon. A separate sphere: one purchase opens all four readings."
+    },
+    {
+      locale: "ar",
+      name: "برامج الأسلاف",
+      description: "أربع نقاط من الخماسي الداخلي. مجال منفصل: شراء واحد يفتح التفسيرات الأربعة."
+    }
+  ]
+};
+
+async function extraSphereTemplate() {
+  return prisma.product.findFirst({
     where: {
       kind: "sphere",
       isActive: true,
       isFree: false,
-      NOT: { sphere: "fatalError" },
+      NOT: { sphere: { in: [...EXTRA_SPHERE_KEYS] } },
       OR: [{ priceAmount: { gt: 0 } }, { priceAmountUsd: { gt: 0 } }]
     },
     orderBy: { sortOrder: "asc" }
   });
-  const priceAmount = paidSphere && paidSphere.priceAmount > 0 ? paidSphere.priceAmount : 249000;
-  const priceAmountUsd = paidSphere && (paidSphere.priceAmountUsd ?? 0) > 0 ? paidSphere.priceAmountUsd! : 2500;
+}
+
+async function ensureExtraSphereProduct(spec: ExtraSphereSpec) {
+  const paidSphere = await extraSphereTemplate();
+  const { priceAmount, priceAmountUsd } = extraSpherePricesFromTemplate(paidSphere);
 
   const existing = await prisma.product.findFirst({
-    where: { OR: [{ sku: FATAL_ERROR_SKU }, { sphere: "fatalError", kind: "sphere" }] },
+    where: { OR: [{ sku: spec.sku }, { sphere: spec.sphere, kind: "sphere" }] },
     include: { translations: true }
   });
-  await prisma.unlockRule.deleteMany({ where: { sphere: "fatalError" } });
+  await prisma.unlockRule.deleteMany({ where: { sphere: spec.sphere } });
   if (existing) {
     if (existing.priceAmount !== priceAmount || existing.priceAmountUsd !== priceAmountUsd || existing.isFree) {
       return prisma.product.update({
@@ -133,37 +202,32 @@ export async function ensureFatalErrorProduct() {
   }
   return prisma.product.create({
     data: {
-      sku: FATAL_ERROR_SKU,
-      sphere: "fatalError",
+      sku: spec.sku,
+      sphere: spec.sphere,
       kind: "sphere",
-      sortOrder: 50,
+      sortOrder: spec.sortOrder,
       priceAmount,
       priceAmountUsd,
-      currency: "RUB",
+      currency: paidSphere?.currency ?? "RUB",
       isActive: true,
       isFree: false,
-      translations: {
-        create: [
-          {
-            locale: "ru",
-            name: "Роковая ошибка",
-            description: "Нижняя точка внутреннего пятиугольника. Отдельная сфера: одна расшифровка на значение аркана."
-          },
-          {
-            locale: "en",
-            name: "Fatal error",
-            description: "The bottom inner-pentagon point. A separate sphere: one reading per arcana value."
-          },
-          {
-            locale: "ar",
-            name: "الخطأ القدري",
-            description: "النقطة السفلى للخماسي الداخلي. مجال منفصل: تفسير واحد لكل قيمة أركان."
-          }
-        ]
-      }
+      translations: { create: spec.translations }
     },
     include: { translations: true }
   });
+}
+
+export async function ensureFatalErrorProduct() {
+  return ensureExtraSphereProduct(FATAL_ERROR_SPEC);
+}
+
+export async function ensureAncestralProgramsProduct() {
+  return ensureExtraSphereProduct(ANCESTRAL_PROGRAMS_SPEC);
+}
+
+export async function ensureExtraSphereProducts() {
+  await ensureFatalErrorProduct();
+  await ensureAncestralProgramsProduct();
 }
 
 export async function ensureRecommendationProduct() {

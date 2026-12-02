@@ -11,6 +11,17 @@ import type { ArcReading, StarPageModel } from "@/lib/domain/star-page";
 import type { NavStar } from "@/lib/domain/nav-stars";
 import { V3_BTN_RED, V3_CARD, V3_FONT_BODY, V3_FONT_DISPLAY, V3_GOLD, V3_INK, V3_MUTED, V3_RED } from "@/lib/v3";
 
+function readingParagraphs(ar: ArcReading): string[] {
+  const c = ar.content;
+  if (!c) return [];
+  if (c.type === "structured") {
+    return c.blocks
+      .map((b) => [b.label, b.text].filter((s) => s.trim()).join(" — "))
+      .filter((p) => p.trim());
+  }
+  return [c.lead, ...c.paragraphs].filter((p): p is string => Boolean(p?.trim()));
+}
+
 export function V3ChildMatrixExperience({
   model,
   talentReadings,
@@ -31,6 +42,7 @@ export function V3ChildMatrixExperience({
   const t = useTranslations();
   const arcana = t("terms.arcana");
   const titleName = model.displayName || model.displayDate;
+  const upbringingText = upbringingReadings.flatMap(readingParagraphs);
 
   function scrollTo(id: string) {
     const el = document.getElementById(id);
@@ -171,22 +183,32 @@ export function V3ChildMatrixExperience({
         </section>
 
         <section id="upbringing" className="flex flex-col gap-6 pt-6 lg:pt-10">
-          <div className="flex flex-col gap-2">
-            <span
-              className="text-[clamp(28px,3.6vw,44px)] uppercase leading-none tracking-[0.03em]"
-              style={{ fontFamily: V3_FONT_DISPLAY }}
-            >
-              {t("starPage.childUpbringing")}
-            </span>
-            <span className="max-w-[640px] text-[15px] leading-[1.7]" style={{ color: "#3A3532" }}>
-              {t("starPage.childUpbringingLead")}
-            </span>
-          </div>
-          <div className="flex flex-col gap-5">
-            {upbringingReadings.map((ar) => (
-              <DecodeArcCard key={ar.id} ar={ar} arcana={arcana} t={t} />
-            ))}
-          </div>
+          <CornerFrame
+            className="relative flex flex-col gap-5 overflow-visible p-[clamp(22px,3vw,36px)]"
+            style={{ background: V3_CARD }}
+            arm={40}
+          >
+            <div className="relative flex flex-col gap-2">
+              <span
+                className="text-[clamp(28px,2.8vw,38px)] uppercase leading-none tracking-[0.03em]"
+                style={{ fontFamily: V3_FONT_DISPLAY }}
+              >
+                {t("starPage.childUpbringing")}
+              </span>
+              <span className="max-w-[720px] text-[15px] leading-[1.7]" style={{ color: "#3A3532" }}>
+                {t("starPage.childUpbringingLead")}
+              </span>
+            </div>
+            {upbringingText.length > 0 ? (
+              <div className="relative flex max-w-[720px] flex-col gap-3.5">
+                {upbringingText.map((pp, i) => (
+                  <div key={`${i}-${pp.slice(0, 24)}`} className="text-[17px] leading-[1.8] text-pretty" style={{ color: "#2E2A28" }}>
+                    {pp}
+                  </div>
+                ))}
+              </div>
+            ) : null}
+          </CornerFrame>
         </section>
       </div>
     </div>

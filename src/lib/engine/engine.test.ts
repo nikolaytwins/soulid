@@ -9,6 +9,7 @@ import {
   ancestralLegacySlots,
   CHILD_MATRIX_SPHERE,
   CHILD_TALENT_POINTS,
+  ANCESTRAL_CONTENT_SPHERE,
   FATAL_CONTENT_SPHERE,
   fatalLegacySlots,
   parseProfileFormat,
@@ -118,6 +119,7 @@ describe("calculateStar — book example 05.03.1992", () => {
     expect(parseProfileFormat("star")).toBe("star");
     expect(parseProfileFormat("other")).toBe("star");
     expect((SPHERE_IDS as readonly string[]).includes(FATAL_CONTENT_SPHERE)).toBe(false);
+    expect((SPHERE_IDS as readonly string[]).includes(ANCESTRAL_CONTENT_SPHERE)).toBe(false);
     expect((SPHERE_IDS as readonly string[]).includes(CHILD_MATRIX_SPHERE)).toBe(false);
     expect([...CHILD_TALENT_POINTS]).toEqual(sphereContentPoints("personality"));
     expect(fatalLegacySlots()).toEqual([

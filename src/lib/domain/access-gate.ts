@@ -1,4 +1,4 @@
-/** Ancestral program opens only when both neighbouring spheres are fully unlocked. */
+/** Neighbour-AND helper (unused for purchase). Ancestral programs unlock via a dedicated SKU. */
 export function isAncestralReadable(
   neighborSpheres: readonly string[],
   fullyUnlocked: ReadonlySet<string>

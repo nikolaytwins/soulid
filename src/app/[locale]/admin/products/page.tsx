@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/db";
 import { getTranslations } from "next-intl/server";
-import { ensureFatalErrorProduct, productName } from "@/lib/domain/catalog";
+import { ensureExtraSphereProducts, productName } from "@/lib/domain/catalog";
 import { SPHERE_IDS } from "@/lib/engine";
 import { UnlockOrder } from "./unlock-order";
 import { PriceRow, accessFromProduct } from "./price-row";
@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 export default async function AdminProducts({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   const t = await getTranslations("admin");
-  await ensureFatalErrorProduct();
+  await ensureExtraSphereProducts();
   const [products, rules] = await Promise.all([
     prisma.product.findMany({ include: { translations: true }, orderBy: { sortOrder: "asc" } }),
     prisma.unlockRule.findMany({ orderBy: { sortOrder: "asc" } })
@@ -82,7 +82,15 @@ export default async function AdminProducts({ params }: { params: Promise<{ loca
               amountUsd={Math.round((p.priceAmountUsd ?? 0) / 100)}
               access={accessFromProduct(p)}
               kind={p.kind}
-              hint={p.sphere === "health" ? t("healthGiftHint") : p.sphere === "fatalError" ? t("fatalPaidHint") : undefined}
+              hint={
+                p.sphere === "health"
+                  ? t("healthGiftHint")
+                  : p.sphere === "fatalError"
+                    ? t("fatalPaidHint")
+                    : p.sphere === "ancestralPrograms"
+                      ? t("ancestralPaidHint")
+                      : undefined
+              }
             />
           ))}
         </div>

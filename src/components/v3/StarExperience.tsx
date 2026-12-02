@@ -6,7 +6,6 @@ import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/routing";
 import type { SphereId } from "@/lib/engine";
 import { BRIDGE_KIND, isAncestralBridgeId, isFatalBridgeId, sphereSlotKind, ZONE_TO_SPHERE } from "@/lib/engine";
-import { isAncestralReadable } from "@/lib/domain/access-gate";
 import { V2StarSvg, type HoverTip } from "./StarSvg";
 import { V2LockIcon, V2MiniStar, V2TriangleSvg } from "./TriangleSvg";
 import { SphereArt } from "./SphereArt";
@@ -46,6 +45,7 @@ type Panel =
   | { type: "fatal"; j: number }
   | { type: "offer"; k: SphereId }
   | { type: "fatalOffer" }
+  | { type: "ancestralOffer" }
   | { type: "blocked"; k: SphereId }
   | { type: "mission" };
 
@@ -171,6 +171,22 @@ export function V3StarExperience({
     setHoverTip(null);
   }
 
+  function requestAncestralUnlock() {
+    trackClient("locked_sphere_clicked", { profileId: model.profileId, payload: { sphere: "ancestralPrograms" } });
+    trackClient("unlock_intent", { profileId: model.profileId, payload: { sphere: "ancestralPrograms" } });
+    if (model.ancestralPrice?.sku) setPendingSku(model.ancestralPrice.sku);
+    setPanel({ type: "ancestralOffer" });
+    setWhy(false);
+    setHoverPt(null);
+    setHoverTip(null);
+  }
+
+  function extraOfferPanel(sku: string): Panel | null {
+    if (sku === model.fatalPrice?.sku) return { type: "fatalOffer" };
+    if (sku === model.ancestralPrice?.sku) return { type: "ancestralOffer" };
+    return null;
+  }
+
   function onSphere(k: SphereId) {
     // Every sphere is browsable — apex is free; remaining arcana unlock with purchase.
     setActive(k);
@@ -221,7 +237,7 @@ export function V3StarExperience({
       setHoverPt(null);
       setHoverTip(null);
       setActive("ancestralPrograms");
-      setPanel(isAncestralReadable(ptSpheres(j), unlocked) ? { type: "ancestral", j } : null);
+      setPanel(model.ancestralUnlocked ? { type: "ancestral", j } : null);
       return;
     }
     const ks = ptSpheres(j);
@@ -279,7 +295,8 @@ export function V3StarExperience({
         const email = extra?.email?.trim() || payEmail.trim();
         if (!email) {
           setPayError(t("offer.emailRequired"));
-          if (sku === model.fatalPrice?.sku) setPanel({ type: "fatalOffer" });
+          const payPanel = extraOfferPanel(sku);
+          if (payPanel) setPanel(payPanel);
           else if (model.nextSphere && sku !== model.recommendation?.sku) setPanel({ type: "offer", k: model.nextSphere });
           setBusy(false);
           return;
@@ -357,10 +374,11 @@ export function V3StarExperience({
 
   async function goCheckout(sku: string, useSavedMethod = true) {
     if (busy || !sku) return;
-    if (!model.loggedIn && panel?.type !== "offer" && panel?.type !== "fatalOffer") {
+    if (!model.loggedIn && panel?.type !== "offer" && panel?.type !== "fatalOffer" && panel?.type !== "ancestralOffer") {
       setPendingSku(sku);
-      if (sku === model.fatalPrice?.sku) {
-        setPanel({ type: "fatalOffer" });
+      const payPanel = extraOfferPanel(sku);
+      if (payPanel) {
+        setPanel(payPanel);
         return;
       }
       if (model.nextSphere) setPanel({ type: "offer", k: model.nextSphere });
@@ -495,11 +513,9 @@ export function V3StarExperience({
       eyebrow = (fatal ? t("points.fatal") : t("points.ancestral")).toUpperCase();
       value = t("points.arcana", { arcana, value: model.star.bridges[bridge].value });
       hint = ancestral
-        ? isAncestralReadable(ks, unlocked)
+        ? model.ancestralUnlocked
           ? t("points.clickReadAncestral")
-          : ks.length === 2
-            ? t("points.opensWithPair", { a: model.spheres[ks[0]].name, b: model.spheres[ks[1]].name })
-            : t("points.opensWith", { name: model.spheres[ks[0]].name })
+          : t("points.opensPaid")
         : fatal
           ? model.fatalUnlocked
             ? t("points.clickReadFatal")
@@ -1236,7 +1252,10 @@ export function V3StarExperience({
                   className="relative flex flex-col gap-4 overflow-hidden p-[clamp(16px,3vw,36px)]"
                   style={{ border: "1.5px solid #B99353", color: V3_INK, background: V3_CARD, scrollMarginTop: 90 }}
                 >
-                  <span className="text-xs font-bold tracking-[0.16em] text-[#B99353]">{t("starPage.ancestralPrograms")}</span>
+                  <span className="text-xs font-bold tracking-[0.16em] text-[#B99353]">{t("starPage.unlockRestEyebrow")}</span>
+                  <span className="font-[Forum,serif] text-[clamp(24px,2.6vw,32px)] font-medium leading-tight">
+                    {t("starPage.unlockRestTitle", { name: t("starPage.ancestralPrograms") })}
+                  </span>
                   <span className="text-base leading-relaxed text-[#5B5566]">{t("starPage.ancestralUnlockLead")}</span>
                   <div className="flex flex-wrap gap-2">
                     {lockedArcs.map((ar) => (
@@ -1250,6 +1269,25 @@ export function V3StarExperience({
                       </span>
                     ))}
                   </div>
+                  {model.ancestralPrice?.soldSeparately ? (
+                    <div className="flex w-full flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={requestAncestralUnlock}
+                        className="relative z-[1] min-h-[54px] w-full touch-manipulation px-[26px] py-4 text-[15px] uppercase tracking-[0.1em] sm:w-auto"
+                        style={{
+                          background: SPHERE_TINT.money.a1,
+                          color: SPHERE_TINT.money.ink,
+                          border: "none",
+                          cursor: "pointer"
+                        }}
+                      >
+                        {busy ? "…" : t("starPage.openRestPrice", { price: model.ancestralPrice.formatted })}
+                      </button>
+                    </div>
+                  ) : null}
+                  {payError ? <p className="text-sm text-red-700">{payError}</p> : null}
                 </div>
               ) : null}
 
@@ -1405,7 +1443,7 @@ export function V3StarExperience({
                     ? t("points.pointEyebrow", { arcana, value: model.star.bridges[BRIDGES[panel.j]].value })
                     : panel.type === "offer"
                       ? t("offer.nextEyebrow", { n: model.order.indexOf(panel.k) + 1 })
-                      : panel.type === "fatalOffer"
+                      : panel.type === "fatalOffer" || panel.type === "ancestralOffer"
                         ? t("starPage.unlockRestEyebrow")
                       : panel.type === "mission"
                         ? t("offer.center")
@@ -1471,6 +1509,18 @@ export function V3StarExperience({
                     soldSeparately: model.fatalPrice.soldSeparately,
                     border: SPHERE_TINT.money.a2,
                     zone: 2
+                  })
+                : null}
+
+              {panel.type === "ancestralOffer" && model.ancestralPrice
+                ? renderPayOffer({
+                    name: t("starPage.ancestralPrograms"),
+                    purpose: t("starPage.ancestralProgramsPurpose"),
+                    formatted: model.ancestralPrice.formatted,
+                    sku: pendingSku || model.ancestralPrice.sku,
+                    soldSeparately: model.ancestralPrice.soldSeparately,
+                    border: SPHERE_TINT.money.a2,
+                    zone: 3
                   })
                 : null}
 
