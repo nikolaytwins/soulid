@@ -1,15 +1,24 @@
 import { notFound } from "next/navigation";
 import { auth } from "@/lib/auth";
-import { loadAncestralArcs, loadFatalArcs, loadStarPage, loadSphereArcs } from "@/lib/domain/star-page";
+import {
+  loadAncestralArcs,
+  loadChildTalentArcs,
+  loadFatalArcs,
+  loadStarPage,
+  loadSphereArcs,
+  loadUpbringingArcs
+} from "@/lib/domain/star-page";
 import { loadPatternReadings } from "@/lib/domain/patterns";
 import { SHOW_COMBINATIONS } from "@/lib/domain/features";
 import { V3StarExperience } from "@/components/v3/StarExperience";
+import { V3ChildMatrixExperience } from "@/components/v3/ChildMatrixExperience";
 import { getHoverIntro, getInterpretation } from "@/lib/domain/content";
 import {
   ANCESTRAL_BRIDGE_IDS,
   ANCESTRAL_CONTENT_SPHERE,
   FATAL_BRIDGE_ID,
   FATAL_CONTENT_SPHERE,
+  HOVER_INTRO_POINT,
   SPHERE_IDS,
   type SphereId
 } from "@/lib/engine";
@@ -33,7 +42,36 @@ export default async function StarPage({
   if (!model) notFound();
   const t = await getTranslations("points");
   const terms = await getTranslations("terms");
+  const starPage = await getTranslations("starPage");
   const arcana = terms("arcana");
+  const stars = session?.user?.id ? await listNavStars(session.user.id, locale) : [];
+  const user = session?.user
+    ? {
+        name: session.user.name,
+        email: session.user.email,
+        role: session.user.role
+      }
+    : null;
+
+  if (model.format === "childMatrix") {
+    const talentReadings = await loadChildTalentArcs(model.star, locale, {
+      apex: t("apex", { arcana }),
+      inner: t("inner", { arcana })
+    });
+    const upbringingReadings = await loadUpbringingArcs(model.star, locale, starPage("childUpbringing"));
+    return (
+      <V3ChildMatrixExperience
+        model={model}
+        talentReadings={talentReadings}
+        upbringingReadings={upbringingReadings}
+        talentName={model.spheres.personality.name}
+        talentPurpose={model.spheres.personality.purpose}
+        stars={stars}
+        user={user}
+      />
+    );
+  }
+
   const labels = {
     ancestral: t("ancestral"),
     fatal: t("fatal"),
@@ -56,13 +94,16 @@ export default async function StarPage({
     Object.fromEntries(SPHERE_IDS.map((id) => [id, model.spheres[id].name])) as Record<SphereId, string>
   );
   const fatalReadings = await loadFatalArcs(model.star, locale, { fatal: t("fatal") }, model.fatalUnlocked);
-  const [ancestralIntroEntries, fatalIntro] = await Promise.all([
+  const [ancestralIntroEntries, fatalIntro, sphereIntroEntries, missionIntro] = await Promise.all([
     Promise.all(
       ANCESTRAL_BRIDGE_IDS.map(async (bridge) => [bridge, await getHoverIntro(ANCESTRAL_CONTENT_SPHERE, bridge, locale)] as const)
     ),
-    getHoverIntro(FATAL_CONTENT_SPHERE, FATAL_BRIDGE_ID, locale)
+    getHoverIntro(FATAL_CONTENT_SPHERE, FATAL_BRIDGE_ID, locale),
+    Promise.all(SPHERE_IDS.map(async (id) => [id, await getHoverIntro(id, HOVER_INTRO_POINT, locale)] as const)),
+    getHoverIntro("soulMission", HOVER_INTRO_POINT, locale)
   ]);
   const ancestralIntros = Object.fromEntries(ancestralIntroEntries);
+  const sphereIntros = Object.fromEntries(sphereIntroEntries);
   const allOpen = model.unlocked.length >= 5;
   const missionContent = allOpen
     ? await getInterpretation({
@@ -85,7 +126,6 @@ export default async function StarPage({
       }
     : null;
   const patterns = SHOW_COMBINATIONS ? await loadPatternReadings(model.star, locale, model.unlocked) : [];
-  const stars = session?.user?.id ? await listNavStars(session.user.id, locale) : [];
 
   return (
     <V3StarExperience
@@ -93,21 +133,15 @@ export default async function StarPage({
       readings={readings}
       ancestralReadings={ancestralReadings}
       ancestralIntros={ancestralIntros}
+      sphereIntros={sphereIntros}
       fatalReadings={fatalReadings}
       fatalIntro={fatalIntro}
+      missionIntro={missionIntro}
       missionReading={missionReading}
       patterns={patterns}
       focusLatest={paid === "1"}
       stars={stars}
-      user={
-        session?.user
-          ? {
-              name: session.user.name,
-              email: session.user.email,
-              role: session.user.role
-            }
-          : null
-      }
+      user={user}
     />
   );
 }

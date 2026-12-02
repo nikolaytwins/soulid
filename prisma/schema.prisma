@@ -71,6 +71,8 @@ model BirthProfile {
   dateOfBirth     String
   displayName     String   @default("")
   relation        String   @default("self")
+  /** "star" — full five-sphere map; "childMatrix" — talents only + upbringing. */
+  format          String   @default("star")
   calculationJson String
   locale          String   @default("ru")
   utmSource       String?

@@ -3,7 +3,7 @@ import { FATAL_CONTENT_SPHERE, SPHERE_IDS, type SphereId, type SpherePointId } f
 import { entitlementIsReadable } from "@/lib/domain/access-gate";
 import { appendLedger } from "@/lib/ledger";
 
-export { entitlementIsReadable } from "@/lib/domain/access-gate";
+export { entitlementIsReadable, isAncestralReadable } from "@/lib/domain/access-gate";
 
 export type AccessState = "open" | "next" | "locked";
 
@@ -15,14 +15,6 @@ export const STARTER_ENTITLEMENT_SOURCE = "starter";
 export function isPointReadable(sphere: SphereId, point: string, fullyUnlocked: ReadonlySet<string>): boolean {
   if (fullyUnlocked.has(sphere)) return true;
   return point === FREE_PREVIEW_POINT;
-}
-
-/** Ancestral program is readable once either neighbouring sphere is fully unlocked. */
-export function isAncestralReadable(
-  neighborSpheres: readonly SphereId[],
-  fullyUnlocked: ReadonlySet<string>
-): boolean {
-  return neighborSpheres.some((sphere) => fullyUnlocked.has(sphere));
 }
 
 export async function isFatalUnlocked(profileId: string): Promise<boolean> {
@@ -99,6 +91,7 @@ export async function ensureFreeEntitlements(params: {
   }
   for (const p of free) {
     if (!p.sphere) continue;
+    if (!(SPHERE_IDS as readonly string[]).includes(p.sphere)) continue;
     await prisma.entitlement.upsert({
       where: { profileId_sphere: { profileId: params.profileId, sphere: p.sphere } },
       update: {},

@@ -6,12 +6,14 @@ import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/routing";
 import type { SphereId } from "@/lib/engine";
 import { BRIDGE_KIND, isAncestralBridgeId, isFatalBridgeId, sphereSlotKind, ZONE_TO_SPHERE } from "@/lib/engine";
+import { isAncestralReadable } from "@/lib/domain/access-gate";
 import { V2StarSvg, type HoverTip } from "./StarSvg";
 import { V2LockIcon, V2MiniStar, V2TriangleSvg } from "./TriangleSvg";
 import { SphereArt } from "./SphereArt";
 import { V3Logo } from "./Logo";
 import { V3UserCluster } from "./UserCluster";
 import { CornerFrame } from "./CornerFrame";
+import { DecodeArcCard } from "./DecodeArcCard";
 import { sphereInnerDots, starGeometry, type Pt } from "@/components/star/geometry";
 import type { ContentBlock } from "@/lib/domain/content";
 import type { ArcReading, StarPageModel } from "@/lib/domain/star-page";
@@ -64,8 +66,10 @@ export function V3StarExperience({
   readings,
   ancestralReadings,
   ancestralIntros = {},
+  sphereIntros = {},
   fatalReadings,
   fatalIntro = null,
+  missionIntro = null,
   missionReading,
   patterns = [],
   focusLatest,
@@ -76,8 +80,10 @@ export function V3StarExperience({
   readings: Record<SphereId, ArcReading[]>;
   ancestralReadings: ArcReading[];
   ancestralIntros?: Partial<Record<string, ContentBlock | null>>;
+  sphereIntros?: Partial<Record<SphereId, ContentBlock | null>>;
   fatalReadings: ArcReading[];
   fatalIntro?: ContentBlock | null;
+  missionIntro?: ContentBlock | null;
   missionReading: ArcReading | null;
   patterns?: PatternReading[];
   focusLatest?: boolean;
@@ -211,6 +217,13 @@ export function V3StarExperience({
       setPanel(model.fatalUnlocked ? { type: "fatal", j } : null);
       return;
     }
+    if (BRIDGE_KIND[bridge] === "ancestral_program") {
+      setHoverPt(null);
+      setHoverTip(null);
+      setActive("ancestralPrograms");
+      setPanel(isAncestralReadable(ptSpheres(j), unlocked) ? { type: "ancestral", j } : null);
+      return;
+    }
     const ks = ptSpheres(j);
     const open = ks.filter((s) => unlocked.has(s));
     if (!open.length) {
@@ -219,11 +232,6 @@ export function V3StarExperience({
     }
     setHoverPt(null);
     setHoverTip(null);
-    if (BRIDGE_KIND[bridge] === "ancestral_program") {
-      setActive("ancestralPrograms");
-      setPanel({ type: "ancestral", j });
-      return;
-    }
     setActive("fatalError");
     setPanel({ type: "fatal", j });
   }
@@ -487,9 +495,11 @@ export function V3StarExperience({
       eyebrow = (fatal ? t("points.fatal") : t("points.ancestral")).toUpperCase();
       value = t("points.arcana", { arcana, value: model.star.bridges[bridge].value });
       hint = ancestral
-        ? open
+        ? isAncestralReadable(ks, unlocked)
           ? t("points.clickReadAncestral")
-          : t("points.opensWith", { name: model.spheres[ks[0]].name })
+          : ks.length === 2
+            ? t("points.opensWithPair", { a: model.spheres[ks[0]].name, b: model.spheres[ks[1]].name })
+            : t("points.opensWith", { name: model.spheres[ks[0]].name })
         : fatal
           ? model.fatalUnlocked
             ? t("points.clickReadFatal")
@@ -515,6 +525,11 @@ export function V3StarExperience({
         value = copy.name;
         hint = copy.purpose.trim() || t("points.clickRead", { name: copy.name });
       }
+      const intro = sphereIntros[sphere] ?? null;
+      if (intro) {
+        introTitle = intro.title.trim();
+        introParas = introParagraphs(intro);
+      }
     } else if (hoverTip.kind === "inner") {
       const sphere = ZONE_TO_SPHERE[hoverTip.zone];
       const open = unlocked.has(sphere);
@@ -530,9 +545,12 @@ export function V3StarExperience({
       eyebrow = t("points.soul").toUpperCase();
       value = missionOpen ? t("points.arcana", { arcana, value: model.star.core.soulMission.value }) : t("points.hidden");
       hint = missionOpen ? t("points.clickRead", { name: t("points.soul") }) : t("offer.missionLocked");
+      if (missionIntro) {
+        introTitle = missionIntro.title.trim();
+        introParas = introParagraphs(missionIntro);
+      }
     }
-    // Matches v3 StarSvg viewBox="-155 -152 310 276"
-    const vb = { x: -155, y: -152, w: 310, h: 276 };
+    const vb = { x: -172, y: -170, w: 344, h: 328 };
     const sphereIntro = hoverTip.kind === "apex";
     const richIntro = introParas.length > 0 || Boolean(introTitle);
     const showIntroTitle = introTitle && introTitle.toUpperCase() !== eyebrow;
@@ -635,6 +653,122 @@ export function V3StarExperience({
       </span>
     ];
   };
+
+  function renderPayOffer(opts: {
+    name: string;
+    purpose: string;
+    formatted: string;
+    sku: string;
+    soldSeparately: boolean;
+    border: string;
+    zone?: number;
+    seqFor?: SphereId | null;
+    bundle?: boolean;
+  }) {
+    return (
+      <>
+        <div
+          className="flex items-center gap-3.5 rounded-none p-4"
+          style={{ background: "#FFFFFF", border: `1.5px solid ${opts.border}`, color: V3_INK }}
+        >
+          {opts.zone !== undefined ? (
+            <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-none bg-white">
+              <V2MiniStar zones={[opts.zone]} size={28} />
+            </span>
+          ) : null}
+          <div className="flex flex-col items-start gap-2">
+            <span className="font-[Forum,serif] text-[28px] font-medium leading-none">{opts.name}</span>
+            <span className="rounded-none bg-white px-2.5 py-1 text-xs font-bold">{t("offer.available")}</span>
+          </div>
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <span className="text-[13px] font-bold">{t("offer.whySphere")}</span>
+          <span className="text-[15px] leading-relaxed text-[#5B5566]">{opts.purpose}</span>
+        </div>
+        {opts.seqFor !== undefined ? <div className="flex flex-wrap gap-1.5">{seq(opts.seqFor)}</div> : null}
+        <div className="flex items-baseline justify-between border-t border-[rgba(26,26,26,.08)] pt-4">
+          <span className="text-sm text-[#6E6878]">{t("offer.priceLabel")}</span>
+          <span className="font-[Forum,serif] text-2xl font-medium">{opts.formatted}</span>
+        </div>
+        {!model.loggedIn ? (
+          <div className="flex flex-col gap-2">
+            <span className="text-[13px] font-bold">{t("offer.emailTitle")}</span>
+            <p className="text-sm leading-relaxed text-[#5B5566]">{t("offer.emailLead")}</p>
+            <input
+              type="email"
+              autoComplete="email"
+              required
+              value={payEmail}
+              onChange={(e) => setPayEmail(e.target.value)}
+              placeholder={t("offer.emailPlaceholder")}
+              className="v3-field rounded-none"
+            />
+            {needsPassword ? (
+              <>
+                <p className="text-sm text-[#5B5566]">{t("offer.passwordLead")}</p>
+                <input
+                  type="password"
+                  autoComplete="current-password"
+                  value={payPassword}
+                  onChange={(e) => setPayPassword(e.target.value)}
+                  placeholder={t("offer.passwordPlaceholder")}
+                  className="v3-field rounded-none"
+                />
+                <Link
+                  href="/forgot-password"
+                  className="self-start text-sm font-semibold no-underline"
+                  style={{ color: V3_RED }}
+                >
+                  {t("offer.passwordRequiredHint")}
+                </Link>
+              </>
+            ) : (
+              <button type="button" onClick={() => setNeedsPassword(true)} className="self-start bg-transparent py-1 text-sm font-bold">
+                {t("offer.hasAccount")}
+              </button>
+            )}
+          </div>
+        ) : null}
+        {payError ? <p className="text-sm text-red-700">{payError}</p> : null}
+        {opts.soldSeparately ? (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              if (!opts.sku || busy) return;
+              void goCheckout(opts.sku);
+            }}
+            className={`${V3_BTN_RED} relative z-10 min-h-[54px] py-4 text-[15px] font-bold uppercase tracking-[0.1em]`}
+          >
+            {busy ? "…" : t("starPage.openSpherePrice", { price: opts.formatted })}
+          </button>
+        ) : null}
+        {opts.bundle && model.showBundle && model.bundle && nOpen < 5 ? (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              if (!model.bundle?.sku || busy) return;
+              void goCheckout(model.bundle.sku);
+            }}
+            className="relative z-10 min-h-11 bg-transparent p-2 text-sm text-[#6E6878] underline underline-offset-4"
+          >
+            {t("v2.unlockAllShort", { price: model.bundle.formatted })}
+          </button>
+        ) : null}
+        <PayHint
+          saved={model.savedCard}
+          onNewCard={busy || !opts.sku ? undefined : () => goCheckout(opts.sku, false)}
+          className="text-sm text-[#6E6878]"
+          buttonClassName="bg-transparent p-0 text-sm font-semibold text-[#B99353] underline underline-offset-4"
+        />
+        <p className="text-[11px] leading-relaxed text-[#6B6461]">{t("legal.disclaimer")}</p>
+        <button type="button" onClick={close} className="min-h-11 bg-transparent text-sm text-[#6E6878]">
+          {t("offer.notNow")}
+        </button>
+      </>
+    );
+  }
 
   const starBlock = (
     <div className="star-ltr relative w-full max-w-[600px]" dir="ltr">
@@ -1020,7 +1154,7 @@ export function V3StarExperience({
                   >
                     {fullyOpen
                       ? `✓ ${t("starPage.openedBadge")}`
-                      : viewingPreview || (viewingAncestral && lockedArcs.length > 0)
+                      : viewingPreview
                         ? t("starPage.previewBadge")
                         : t("starPage.lockedBadge")}
                   </span>
@@ -1059,9 +1193,9 @@ export function V3StarExperience({
                 >
                   <span className="text-xs font-bold tracking-[0.16em] text-[#B99353]">{t("starPage.unlockRestEyebrow")}</span>
                   <span className="font-[Forum,serif] text-[clamp(24px,2.6vw,32px)] font-medium leading-tight">
-                    {t("starPage.fatalUnlockTitle")}
+                    {t("starPage.unlockRestTitle", { name: t("starPage.fatalError") })}
                   </span>
-                  <span className="text-base leading-relaxed text-[#5B5566]">{t("starPage.fatalUnlockLead")}</span>
+                  <span className="text-base leading-relaxed text-[#5B5566]">{t("starPage.fatalErrorPurpose")}</span>
                   <div className="flex flex-wrap gap-2">
                     {lockedArcs.map((ar) => (
                       <span
@@ -1080,9 +1214,15 @@ export function V3StarExperience({
                         type="button"
                         disabled={busy}
                         onClick={requestFatalUnlock}
-                        className={`${V3_BTN_RED} min-h-[54px] w-full px-[26px] py-4 text-[15px] uppercase tracking-[0.1em] sm:w-auto`}
+                        className="relative z-[1] min-h-[54px] w-full touch-manipulation px-[26px] py-4 text-[15px] uppercase tracking-[0.1em] sm:w-auto"
+                        style={{
+                          background: SPHERE_TINT.money.a1,
+                          color: SPHERE_TINT.money.ink,
+                          border: "none",
+                          cursor: "pointer"
+                        }}
                       >
-                        {busy ? "…" : t("starPage.openSpherePrice", { price: model.fatalPrice.formatted })}
+                        {busy ? "…" : t("starPage.openRestPrice", { price: model.fatalPrice.formatted })}
                       </button>
                     </div>
                   ) : null}
@@ -1266,7 +1406,7 @@ export function V3StarExperience({
                     : panel.type === "offer"
                       ? t("offer.nextEyebrow", { n: model.order.indexOf(panel.k) + 1 })
                       : panel.type === "fatalOffer"
-                        ? t("offer.fatalEyebrow")
+                        ? t("starPage.unlockRestEyebrow")
                       : panel.type === "mission"
                         ? t("offer.center")
                         : t("offer.sphereOf", { n: model.order.indexOf(panel.k) + 1 })}
@@ -1308,207 +1448,31 @@ export function V3StarExperience({
                 <FatalPanel model={model} j={panel.j} fatalReadings={fatalReadings} intro={fatalIntro} t={t} />
               ) : null}
 
-              {panel.type === "offer" ? (
-                <>
-                  <div
-                    className="flex items-center gap-3.5 rounded-none p-4"
-                    style={{ background: "#FFFFFF", border: `1.5px solid ${SPHERE_TINT[panel.k].a2}`, color: V3_INK }}
-                  >
-                    <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-none bg-white">
-                      <V2MiniStar zones={[model.spheres[panel.k].zone]} size={28} />
-                    </span>
-                    <div className="flex flex-col items-start gap-2">
-                      <span className="font-[Forum,serif] text-[28px] font-medium leading-none">{model.spheres[panel.k].name}</span>
-                      <span className="rounded-none bg-white px-2.5 py-1 text-xs font-bold">{t("offer.available")}</span>
-                    </div>
-                  </div>
-                  <div className="flex flex-col gap-1.5">
-                    <span className="text-[13px] font-bold">{t("offer.whySphere")}</span>
-                    <span className="text-[15px] leading-relaxed text-[#5B5566]">{model.spheres[panel.k].purpose}</span>
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">{seq(panel.k)}</div>
-                  <div className="flex items-baseline justify-between border-t border-[rgba(26,26,26,.08)] pt-4">
-                    <span className="text-sm text-[#6E6878]">{t("offer.priceLabel")}</span>
-                    <span className="font-[Forum,serif] text-2xl font-medium">{model.prices[panel.k].formatted}</span>
-                  </div>
-                  {!model.loggedIn ? (
-                    <div className="flex flex-col gap-2">
-                      <span className="text-[13px] font-bold">{t("offer.emailTitle")}</span>
-                      <p className="text-sm leading-relaxed text-[#5B5566]">{t("offer.emailLead")}</p>
-                      <input
-                        type="email"
-                        autoComplete="email"
-                        required
-                        value={payEmail}
-                        onChange={(e) => setPayEmail(e.target.value)}
-                        placeholder={t("offer.emailPlaceholder")}
-                        className="v3-field rounded-none"
-                      />
-                      {needsPassword ? (
-                        <>
-                          <p className="text-sm text-[#5B5566]">{t("offer.passwordLead")}</p>
-                          <input
-                            type="password"
-                            autoComplete="current-password"
-                            value={payPassword}
-                            onChange={(e) => setPayPassword(e.target.value)}
-                            placeholder={t("offer.passwordPlaceholder")}
-                            className="v3-field rounded-none"
-                          />
-                          <Link
-                            href="/forgot-password"
-                            className="self-start text-sm font-semibold no-underline"
-                            style={{ color: V3_RED }}
-                          >
-                            {t("offer.passwordRequiredHint")}
-                          </Link>
-                        </>
-                      ) : (
-                        <button type="button" onClick={() => setNeedsPassword(true)} className="self-start bg-transparent py-1 text-sm font-bold">
-                          {t("offer.hasAccount")}
-                        </button>
-                      )}
-                    </div>
-                  ) : null}
-                  {payError ? <p className="text-sm text-red-700">{payError}</p> : null}
-                  {model.prices[panel.k]?.soldSeparately ? (
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => {
-                        const sku = pendingSku || skuForSphere(panel.k) || model.prices[panel.k].sku;
-                        if (!sku || busy) return;
-                        void goCheckout(sku);
-                      }}
-                      className={`${V3_BTN_RED} relative z-10 min-h-[54px] py-4 text-[15px] font-bold uppercase tracking-[0.1em]`}
-                    >
-                      {busy ? "…" : t("starPage.openSpherePrice", { price: model.prices[panel.k].formatted })}
-                    </button>
-                  ) : null}
-                  {model.showBundle && model.bundle && nOpen < 5 ? (
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => {
-                        if (!model.bundle?.sku || busy) return;
-                        void goCheckout(model.bundle.sku);
-                      }}
-                      className="relative z-10 min-h-11 bg-transparent p-2 text-sm text-[#6E6878] underline underline-offset-4"
-                    >
-                      {t("v2.unlockAllShort", { price: model.bundle.formatted })}
-                    </button>
-                  ) : null}
-                  <PayHint
-                    saved={model.savedCard}
-                    onNewCard={
-                      busy
-                        ? undefined
-                        : () =>
-                            goCheckout(pendingSku || skuForSphere(panel.k) || model.prices[panel.k].sku, false)
-                    }
-                    className="text-sm text-[#6E6878]"
-                    buttonClassName="bg-transparent p-0 text-sm font-semibold text-[#B99353] underline underline-offset-4"
-                  />
-                  <p className="text-[11px] leading-relaxed text-[#6B6461]">{t("legal.disclaimer")}</p>
-                  <button type="button" onClick={close} className="min-h-11 bg-transparent text-sm text-[#6E6878]">
-                    {t("offer.notNow")}
-                  </button>
-                </>
-              ) : null}
+              {panel.type === "offer"
+                ? renderPayOffer({
+                    name: model.spheres[panel.k].name,
+                    purpose: model.spheres[panel.k].purpose,
+                    formatted: model.prices[panel.k].formatted,
+                    sku: pendingSku || skuForSphere(panel.k) || model.prices[panel.k].sku,
+                    soldSeparately: Boolean(model.prices[panel.k]?.soldSeparately),
+                    border: SPHERE_TINT[panel.k].a2,
+                    zone: model.spheres[panel.k].zone,
+                    seqFor: panel.k,
+                    bundle: true
+                  })
+                : null}
 
-              {panel.type === "fatalOffer" ? (
-                <>
-                  <div
-                    className="flex items-center gap-3.5 rounded-none p-4"
-                    style={{ background: "#FFFFFF", border: `1.5px solid ${V3_GOLD}`, color: V3_INK }}
-                  >
-                    <div className="flex flex-col items-start gap-2">
-                      <span className="font-[Forum,serif] text-[28px] font-medium leading-none">
-                        {t("starPage.fatalError")}
-                      </span>
-                      <span className="rounded-none bg-white px-2.5 py-1 text-xs font-bold">{t("offer.available")}</span>
-                    </div>
-                  </div>
-                  <div className="flex flex-col gap-1.5">
-                    <span className="text-[15px] leading-relaxed text-[#5B5566]">{t("starPage.fatalUnlockLead")}</span>
-                    <span className="text-[15px] leading-relaxed text-[#5B5566]">{t("starPage.fatalErrorPurpose")}</span>
-                  </div>
-                  {model.fatalPrice ? (
-                    <div className="flex items-baseline justify-between border-t border-[rgba(26,26,26,.08)] pt-4">
-                      <span className="text-sm text-[#6E6878]">{t("offer.priceLabel")}</span>
-                      <span className="font-[Forum,serif] text-2xl font-medium">{model.fatalPrice.formatted}</span>
-                    </div>
-                  ) : null}
-                  {!model.loggedIn ? (
-                    <div className="flex flex-col gap-2">
-                      <span className="text-[13px] font-bold">{t("offer.emailTitle")}</span>
-                      <p className="text-sm leading-relaxed text-[#5B5566]">{t("offer.emailLead")}</p>
-                      <input
-                        type="email"
-                        autoComplete="email"
-                        required
-                        value={payEmail}
-                        onChange={(e) => setPayEmail(e.target.value)}
-                        placeholder={t("offer.emailPlaceholder")}
-                        className="v3-field rounded-none"
-                      />
-                      {needsPassword ? (
-                        <>
-                          <p className="text-sm text-[#5B5566]">{t("offer.passwordLead")}</p>
-                          <input
-                            type="password"
-                            autoComplete="current-password"
-                            value={payPassword}
-                            onChange={(e) => setPayPassword(e.target.value)}
-                            placeholder={t("offer.passwordPlaceholder")}
-                            className="v3-field rounded-none"
-                          />
-                          <Link
-                            href="/forgot-password"
-                            className="self-start text-sm font-semibold no-underline"
-                            style={{ color: V3_RED }}
-                          >
-                            {t("offer.passwordRequiredHint")}
-                          </Link>
-                        </>
-                      ) : (
-                        <button type="button" onClick={() => setNeedsPassword(true)} className="self-start bg-transparent py-1 text-sm font-bold">
-                          {t("offer.hasAccount")}
-                        </button>
-                      )}
-                    </div>
-                  ) : null}
-                  {payError ? <p className="text-sm text-red-700">{payError}</p> : null}
-                  {model.fatalPrice?.soldSeparately ? (
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => {
-                        const sku = pendingSku || model.fatalPrice?.sku;
-                        if (!sku || busy) return;
-                        void goCheckout(sku);
-                      }}
-                      className={`${V3_BTN_RED} relative z-10 min-h-[54px] py-4 text-[15px] font-bold uppercase tracking-[0.1em]`}
-                    >
-                      {busy ? "…" : t("starPage.openSpherePrice", { price: model.fatalPrice.formatted })}
-                    </button>
-                  ) : null}
-                  <PayHint
-                    saved={model.savedCard}
-                    onNewCard={
-                      busy || !model.fatalPrice?.sku
-                        ? undefined
-                        : () => goCheckout(pendingSku || model.fatalPrice!.sku, false)
-                    }
-                    className="text-sm text-[#6E6878]"
-                    buttonClassName="bg-transparent p-0 text-sm font-semibold text-[#B99353] underline underline-offset-4"
-                  />
-                  <p className="text-[11px] leading-relaxed text-[#6B6461]">{t("legal.disclaimer")}</p>
-                  <button type="button" onClick={close} className="min-h-11 bg-transparent text-sm text-[#6E6878]">
-                    {t("offer.notNow")}
-                  </button>
-                </>
-              ) : null}
+              {panel.type === "fatalOffer" && model.fatalPrice
+                ? renderPayOffer({
+                    name: t("starPage.fatalError"),
+                    purpose: t("starPage.fatalErrorPurpose"),
+                    formatted: model.fatalPrice.formatted,
+                    sku: pendingSku || model.fatalPrice.sku,
+                    soldSeparately: model.fatalPrice.soldSeparately,
+                    border: SPHERE_TINT.money.a2,
+                    zone: 2
+                  })
+                : null}
 
               {panel.type === "blocked" ? (
                 <>
@@ -1717,92 +1681,6 @@ function ContentsArcButton({
   );
 }
 
-function DecodeArcCard({
-  ar,
-  highlight,
-  arcana,
-  t
-}: {
-  ar: ArcReading;
-  highlight?: boolean;
-  arcana: string;
-  t: ReturnType<typeof useTranslations>;
-}) {
-  return (
-    <CornerFrame
-      id={ar.id}
-      className="relative flex flex-col gap-5 overflow-visible p-[clamp(22px,3vw,36px)]"
-      style={{ background: V3_CARD, scrollMarginTop: 90 }}
-      arm={40}
-    >
-      <div className="relative flex items-center gap-5">
-        <span
-          className="flex shrink-0 items-center justify-center"
-          style={{
-            width: highlight ? 84 : 66,
-            height: highlight ? 84 : 66,
-            borderRadius: "50%",
-            fontSize: highlight ? 44 : 32,
-            color: V3_RED,
-            border: `${highlight ? 1.5 : 1}px solid ${V3_GOLD}`,
-            background: "rgba(255,255,255,.6)",
-            fontFamily: V3_FONT_DISPLAY,
-            lineHeight: 1
-          }}
-        >
-          {ar.value}
-        </span>
-        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <span className="text-xs tracking-[0.18em]" style={{ color: V3_RED }}>
-            {ar.roleUp}
-          </span>
-          <span
-            className="text-[clamp(28px,2.8vw,38px)] uppercase leading-none tracking-[0.03em]"
-            style={{ fontFamily: V3_FONT_DISPLAY }}
-          >
-            {ar.content?.title ?? t("points.arcana", { arcana, value: ar.value })}
-          </span>
-        </div>
-      </div>
-      {ar.content?.type === "structured" ? (
-        <div className="relative grid grid-cols-[repeat(auto-fit,minmax(min(100%,260px),1fr))] gap-3.5">
-          {ar.content.blocks.map((sb) => (
-            <div
-              key={sb.label}
-              className="flex flex-col gap-2.5 px-5 py-5"
-              style={{ background: "rgba(255,255,255,.55)", border: "1px solid rgba(185,147,83,.35)" }}
-            >
-              <div className="flex items-center gap-2.5">
-                <span className="w-5 text-[22px]" style={{ color: V3_RED, fontFamily: V3_FONT_DISPLAY }}>
-                  {sb.mark}
-                </span>
-                <span className="text-[19px] uppercase tracking-[0.06em]" style={{ fontFamily: V3_FONT_DISPLAY }}>
-                  {sb.label}
-                </span>
-              </div>
-              <div className="text-base leading-[1.7] text-pretty" style={{ color: "#2E2A28" }}>
-                {sb.text}
-              </div>
-            </div>
-          ))}
-        </div>
-      ) : (
-        <div className="relative flex max-w-[720px] flex-col gap-3.5">
-          {ar.content?.type === "plain" && ar.content.lead ? (
-            <div className="text-[17px] leading-[1.8] text-pretty" style={{ color: "#2E2A28" }}>
-              {ar.content.lead}
-            </div>
-          ) : null}
-          {(ar.content?.type === "plain" ? ar.content.paragraphs : []).map((pp) => (
-            <div key={pp.slice(0, 32)} className="text-[17px] leading-[1.8] text-pretty" style={{ color: "#2E2A28" }}>
-              {pp}
-            </div>
-          ))}
-        </div>
-      )}
-    </CornerFrame>
-  );
-}
 
 function PointPanel({
   model,

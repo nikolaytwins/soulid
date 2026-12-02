@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { calculateStar } from "@/lib/engine";
+import { calculateStar, parseProfileFormat } from "@/lib/engine";
 import { isValidCalendarDate } from "@/lib/engine/reduce";
 import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
@@ -16,7 +16,8 @@ const schema = z.object({
   month: z.number().int().min(1).max(12),
   day: z.number().int().min(1).max(31),
   displayName: z.string().max(80).optional(),
-  relation: z.string().max(32).optional()
+  relation: z.string().max(32).optional(),
+  format: z.string().max(32).optional()
 });
 
 export async function POST(req: Request) {
@@ -55,6 +56,7 @@ export async function POST(req: Request) {
         dateOfBirth: result.isoDate,
         displayName,
         relation,
+        format: parseProfileFormat(parsed.data.format),
         calculationJson: JSON.stringify(result),
         locale: existingUser?.locale ?? session?.user?.locale ?? "ru",
         utmSource: utm.utmSource,

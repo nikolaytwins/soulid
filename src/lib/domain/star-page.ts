@@ -2,11 +2,16 @@ import { prisma } from "@/lib/db";
 import {
   ANCESTRAL_BRIDGE_IDS,
   ANCESTRAL_BRIDGE_SPHERES,
+  CHILD_MATRIX_SPHERE,
+  CHILD_TALENT_POINTS,
+  CHILD_UPBRINGING_POINT,
   FATAL_BRIDGE_ID,
   calculateStarFromIso,
+  parseProfileFormat,
   SPHERE_IDS,
   sphereSlotKind,
   type AncestralBridgeId,
+  type ProfileFormat,
   type SphereId,
   type StarResult
 } from "@/lib/engine";
@@ -29,7 +34,14 @@ import {
   productName,
   RECOMMENDATION_SKU
 } from "@/lib/domain/catalog";
-import { getAncestralInterpretation, getFatalInterpretation, getInterpretation, type ContentBlock } from "@/lib/domain/content";
+import {
+  getAncestralInterpretation,
+  getChildTalentInterpretation,
+  getFatalInterpretation,
+  getInterpretation,
+  getUpbringingInterpretation,
+  type ContentBlock
+} from "@/lib/domain/content";
 import { formatDob } from "@/lib/domain/dob";
 import { defaultSavedCard, type PublicSavedCard } from "@/lib/payments/saved";
 
@@ -58,6 +70,8 @@ export type StarPageModel = {
   profileId: string;
   isoDate: string;
   displayDate: string;
+  displayName: string;
+  format: ProfileFormat;
   star: StarResult;
   order: SphereId[];
   unlocked: SphereId[];
@@ -212,7 +226,7 @@ export async function loadStarPage(profileId: string, locale: string, userId: st
         id: sibling.id,
         displayDate: formatDob(sibling.dateOfBirth, locale),
         name: (sibling.displayName ?? "").trim(),
-        unlocked: sibling.entitlements.length,
+        unlocked: sibling.entitlements.filter((e) => (SPHERE_IDS as readonly string[]).includes(e.sphere)).length,
         total: order.length
       });
     }
@@ -239,6 +253,8 @@ export async function loadStarPage(profileId: string, locale: string, userId: st
     profileId,
     isoDate: profile.dateOfBirth,
     displayDate: formatDob(profile.dateOfBirth, locale),
+    displayName: (profile.displayName ?? "").trim(),
+    format: parseProfileFormat(profile.format),
     star,
     order,
     unlocked,
@@ -388,4 +404,58 @@ export async function loadFatalArcs(
       locked
     }
   ];
+}
+
+export async function loadChildTalentArcs(
+  star: StarResult,
+  locale: string,
+  labels: { apex: string; inner: string }
+): Promise<ArcReading[]> {
+  const talents = star.spheres.personality;
+  const out: ArcReading[] = [];
+  for (const point of CHILD_TALENT_POINTS) {
+    const value = talents[point].value;
+    const role = point === "apex" ? labels.apex : labels.inner;
+    const content = await getChildTalentInterpretation({ point, value, locale });
+    out.push({
+      id: `arc-${CHILD_MATRIX_SPHERE}-${point}`,
+      point,
+      value,
+      role,
+      roleUp: locale === "ar" ? role : role.toUpperCase(),
+      content,
+      locked: false
+    });
+  }
+  return out;
+}
+
+export async function loadUpbringingArcs(
+  star: StarResult,
+  locale: string,
+  role: string
+): Promise<ArcReading[]> {
+  const talents = star.spheres.personality;
+  const seen = new Set<number>();
+  const values: number[] = [];
+  for (const point of CHILD_TALENT_POINTS) {
+    const value = talents[point].value;
+    if (seen.has(value)) continue;
+    seen.add(value);
+    values.push(value);
+  }
+  const out: ArcReading[] = [];
+  for (const value of values) {
+    const content = await getUpbringingInterpretation({ value, locale });
+    out.push({
+      id: `arc-${CHILD_MATRIX_SPHERE}-${CHILD_UPBRINGING_POINT}-${value}`,
+      point: CHILD_UPBRINGING_POINT,
+      value,
+      role,
+      roleUp: locale === "ar" ? role : role.toUpperCase(),
+      content,
+      locked: false
+    });
+  }
+  return out;
 }

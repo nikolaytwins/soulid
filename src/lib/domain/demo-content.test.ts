@@ -48,6 +48,22 @@ describe("demo placeholders follow the actual point type", () => {
     expect(demo.body).not.toContain("Родовая программа");
   });
 
+  it("keeps child-matrix upbringing copy separate from talent points", () => {
+    expect(demoPointKind("childMatrix", "upbringing")).toBe("apex");
+    expect(demoPointKind("childMatrix", "apex")).toBe("apex");
+    expect(demoPointKind("childMatrix", "innerLeft")).toBe("past_life");
+    expect(demoPointLabel("childMatrix", "upbringing", "ru")).toBe("Рекомендация к воспитанию");
+    expect(demoPointLabel("childMatrix", "apex", "ru")).toBe(ROLE.apex.ru);
+    expect(demoSphereName("childMatrix", "ru")).toBe("Детская матрица");
+    const raise = buildDemoInterpretation({ sphere: "childMatrix", point: "upbringing", value: 9, locale: "ru" });
+    expect(raise.body).toContain("Рекомендация к воспитанию");
+    expect(raise.body).not.toContain("Роковая ошибка");
+    expect(raise.body).not.toContain("Родовая программа");
+    const talent = buildDemoInterpretation({ sphere: "childMatrix", point: "innerBottom", value: 9, locale: "ru" });
+    expect(talent.body).toContain(ROLE.past_life.ru);
+    expect(talent.body).not.toContain("Рекомендация к воспитанию");
+  });
+
   it("treats ancestralPrograms bridges as ancestral programs", () => {
     expect(demoPointKind("ancestralPrograms", "p12")).toBe("ancestral_program");
     expect(demoPointKind("ancestralPrograms", "p51")).toBe("ancestral_program");

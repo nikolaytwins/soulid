@@ -3,6 +3,9 @@ import {
   ANCESTRAL_CONTENT_SPHERE,
   FATAL_CONTENT_SPHERE,
   FATAL_BRIDGE_ID,
+  CHILD_MATRIX_SPHERE,
+  CHILD_TALENT_POINTS,
+  CHILD_UPBRINGING_POINT,
   SPHERE_IDS,
   isAncestralBridgeId,
   sphereContentPoints,
@@ -39,6 +42,8 @@ function validSlot(item: IngestItemInput): boolean {
     (item.sphere === "soulMission" && item.point === "apex") ||
     (item.sphere === ANCESTRAL_CONTENT_SPHERE && isAncestralBridgeId(item.point)) ||
     (item.sphere === FATAL_CONTENT_SPHERE && item.point === FATAL_BRIDGE_ID) ||
+    (item.sphere === CHILD_MATRIX_SPHERE &&
+      ([...CHILD_TALENT_POINTS, CHILD_UPBRINGING_POINT] as readonly string[]).includes(item.point)) ||
     ((SPHERE_IDS as readonly string[]).includes(item.sphere) &&
       (sphereContentPoints(item.sphere as SphereId) as readonly string[]).includes(item.point));
   if (!sphereOk) return false;

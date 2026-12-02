@@ -16,7 +16,7 @@ import {
 import type { CabinetStarLabels } from "@/components/account/CabinetStar";
 import { LtrText } from "@/components/ui/LtrText";
 import { STAR_RELATIONS, type StarRelation } from "@/lib/domain/relations";
-import { ZONE_TO_SPHERE, type SphereId, type StarResult } from "@/lib/engine";
+import { parseProfileFormat, ZONE_TO_SPHERE, type ProfileFormat, type SphereId, type StarResult } from "@/lib/engine";
 import { PayHint } from "@/components/pay/PayHint";
 import { cardLabel } from "@/lib/payments/card-label";
 import { SUPPORT_EMAIL } from "@/lib/domain/catalog";
@@ -28,6 +28,7 @@ export type CabinetStarData = {
   id: string;
   name: string;
   relation: StarRelation;
+  format: ProfileFormat;
   date: string;
   unlockedCount: number;
   unlocked: SphereId[];
@@ -92,7 +93,12 @@ export function V3Cabinet({
   const [sheet, setSheet] = useState<null | "create" | "edit" | "profile" | "purchases" | "support">(
     initialSheet ?? null
   );
-  const [form, setForm] = useState({ name: "", date: "", rel: "partner" as StarRelation });
+  const [form, setForm] = useState({
+    name: "",
+    date: "",
+    rel: "partner" as StarRelation,
+    format: "star" as ProfileFormat
+  });
   const [profileName, setProfileName] = useState(user.name);
   const [profileEmail, setProfileEmail] = useState(user.email);
   const [hasPassword, setHasPassword] = useState(user.hasPassword);
@@ -118,6 +124,7 @@ export function V3Cabinet({
   }, [initialSheet]);
 
   const cur = stars.find((s) => s.id === selectedId) ?? stars[0] ?? null;
+  const isChild = cur?.format === "childMatrix";
   const missionLabel: [string, string] = [starLabels.missionTop, starLabels.missionBottom];
 
   useEffect(() => {
@@ -166,14 +173,14 @@ export function V3Cabinet({
 
   function openCreate() {
     setErr("");
-    setForm({ name: "", date: "", rel: "partner" });
+    setForm({ name: "", date: "", rel: "partner", format: "star" });
     setSheet("create");
   }
 
   function openEdit() {
     if (!cur) return;
     setErr("");
-    setForm({ name: cur.name, date: cur.date, rel: cur.relation });
+    setForm({ name: cur.name, date: cur.date, rel: cur.relation, format: cur.format });
     setSheet("edit");
   }
 
@@ -187,6 +194,7 @@ export function V3Cabinet({
     data.set("name", form.name);
     data.set("date", form.date);
     data.set("relation", form.rel);
+    data.set("format", form.format);
     if (sheet === "edit" && cur) data.set("id", cur.id);
     start(async () => {
       const res = sheet === "create" ? await createStarAction(data) : await updateStarAction(data);
@@ -411,18 +419,51 @@ export function V3Cabinet({
               }}
             />
             <div className="relative flex justify-center">
-              <div
-                className="pointer-events-none absolute left-1/2 top-1/2 aspect-square w-[90%] -translate-x-1/2 -translate-y-1/2 rounded-none"
-                style={{ background: "radial-gradient(closest-side,rgba(242,205,150,.55),rgba(255,255,255,0))" }}
-              />
-              <CabinetPreview
-                svgId={`cab-${cur.id}`}
-                star={cur.star}
-                unlocked={cur.unlocked}
-                nextSphere={nextSphere}
-                labels={sphereNames}
-                missionLabel={missionLabel}
-              />
+              {isChild ? (
+                <div className="relative flex min-h-[220px] w-full flex-col items-center justify-center gap-5">
+                  <span className="text-xs font-bold tracking-[0.16em] text-[#B99353]">{t("cardChild")}</span>
+                  <div className="flex flex-wrap justify-center gap-3">
+                    {(cur.star
+                      ? [
+                          cur.star.spheres.personality.apex.value,
+                          cur.star.spheres.personality.innerLeft.value,
+                          cur.star.spheres.personality.innerRight.value,
+                          cur.star.spheres.personality.innerBottom.value
+                        ]
+                      : []
+                    ).map((value, i) => (
+                      <span
+                        key={`${value}-${i}`}
+                        className="flex h-14 w-14 items-center justify-center text-[26px]"
+                        style={{
+                          borderRadius: "50%",
+                          fontFamily: V3_FONT_DISPLAY,
+                          color: i === 0 ? "#FFFFFF" : V3_RED,
+                          background: i === 0 ? V3_RED : "rgba(255,255,255,.7)",
+                          border: i === 0 ? "none" : `1.5px solid ${V3_GOLD}`
+                        }}
+                      >
+                        {value}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <div
+                    className="pointer-events-none absolute left-1/2 top-1/2 aspect-square w-[90%] -translate-x-1/2 -translate-y-1/2 rounded-none"
+                    style={{ background: "radial-gradient(closest-side,rgba(242,205,150,.55),rgba(255,255,255,0))" }}
+                  />
+                  <CabinetPreview
+                    svgId={`cab-${cur.id}`}
+                    star={cur.star}
+                    unlocked={cur.unlocked}
+                    nextSphere={nextSphere}
+                    labels={sphereNames}
+                    missionLabel={missionLabel}
+                  />
+                </>
+              )}
             </div>
           </div>
 
@@ -452,38 +493,44 @@ export function V3Cabinet({
                 </button>
               </div>
 
-              <div className="relative flex flex-col gap-2.5">
-                <div className="flex items-baseline justify-between text-sm">
-                  <span className="text-[#6E6878]">{t("opened")}</span>
-                  <b style={{ color: V3_INK }}>{t("openCount", { n, total: 5 })}</b>
+              {!isChild ? (
+                <div className="relative flex flex-col gap-2.5">
+                  <div className="flex items-baseline justify-between text-sm">
+                    <span className="text-[#6E6878]">{t("opened")}</span>
+                    <b style={{ color: V3_INK }}>{t("openCount", { n, total: 5 })}</b>
+                  </div>
+                  <div className="grid grid-cols-5 gap-1.5">
+                    {order.map((id, i) => (
+                      <span
+                        key={id}
+                        className="h-1.5 rounded-none"
+                        style={{ background: i < n ? SPHERE_TINT[id].a2 : "#E8E2EC" }}
+                      />
+                    ))}
+                  </div>
                 </div>
-                <div className="grid grid-cols-5 gap-1.5">
-                  {order.map((id, i) => (
-                    <span
-                      key={id}
-                      className="h-1.5 rounded-none"
-                      style={{ background: i < n ? SPHERE_TINT[id].a2 : "#E8E2EC" }}
-                    />
-                  ))}
-                </div>
-              </div>
+              ) : null}
 
-              <div className="relative flex flex-wrap gap-1.5">
-                {rows.map((r) => (
-                  <SphereChip key={r.id} id={r.id} name={r.name} st={r.st} />
-                ))}
-                <SphereChip id={null} name={t("soulMission")} st={n >= 5 ? "o" : "l"} />
-              </div>
+              {!isChild ? (
+                <div className="relative flex flex-wrap gap-1.5">
+                  {rows.map((r) => (
+                    <SphereChip key={r.id} id={r.id} name={r.name} st={r.st} />
+                  ))}
+                  <SphereChip id={null} name={t("soulMission")} st={n >= 5 ? "o" : "l"} />
+                </div>
+              ) : (
+                <span className="relative text-sm leading-relaxed text-[#4A4441]">{t("childLead")}</span>
+              )}
 
               <Link
                 href={`/star/${cur.id}`}
                 className={`${V3_BTN_RED} relative flex min-h-14 items-center justify-between rounded-none py-2 pe-2 ps-[22px] text-[15px] font-bold no-underline`}
               >
-                {t("continue")}
+                {isChild ? t("continueChild") : t("continue")}
                 <span className="flex h-10 w-10 items-center justify-center rounded-none bg-white text-lg text-[#1A1A1A]">→</span>
               </Link>
 
-              {n < 5 && cur.nextSku ? (
+              {!isChild && n < 5 && cur.nextSku ? (
                 <div className="relative flex flex-col gap-2">
                   <button
                     type="button"
@@ -502,7 +549,7 @@ export function V3Cabinet({
                 </div>
               ) : null}
 
-              {n >= 5 ? (
+              {!isChild && n >= 5 ? (
                 <span className="relative flex min-h-[52px] items-center justify-center gap-2 rounded-none bg-[#E3EBDD] px-5 text-[15px] font-bold text-[#4B6B43]">
                   ✓ {t("allOpen")}
                 </span>
@@ -567,31 +614,67 @@ export function V3Cabinet({
                   style={{ color: V3_INK, border: "none", cursor: "pointer" }}
                 >
                   <div className="flex w-full justify-center py-1">
-                    <V2MiniStar
-                      zones={s.unlocked.map((id) => ZONE_TO_SPHERE.indexOf(id)).filter((z) => z >= 0)}
-                      size={72}
-                      center={s.unlockedCount >= 5}
-                    />
+                    {s.format === "childMatrix" ? (
+                      <div className="flex flex-wrap justify-center gap-1.5 py-3">
+                        {(s.star
+                          ? [
+                              s.star.spheres.personality.apex.value,
+                              s.star.spheres.personality.innerLeft.value,
+                              s.star.spheres.personality.innerRight.value,
+                              s.star.spheres.personality.innerBottom.value
+                            ]
+                          : []
+                        ).map((value, i) => (
+                          <span
+                            key={`${s.id}-${i}`}
+                            className="flex h-9 w-9 items-center justify-center text-sm"
+                            style={{
+                              borderRadius: "50%",
+                              fontFamily: V3_FONT_DISPLAY,
+                              color: i === 0 ? "#FFFFFF" : V3_RED,
+                              background: i === 0 ? V3_RED : "transparent",
+                              border: i === 0 ? "none" : `1px solid ${V3_GOLD}`
+                            }}
+                          >
+                            {value}
+                          </span>
+                        ))}
+                      </div>
+                    ) : (
+                      <V2MiniStar
+                        zones={s.unlocked.map((id) => ZONE_TO_SPHERE.indexOf(id)).filter((z) => z >= 0)}
+                        size={72}
+                        center={s.unlockedCount >= 5}
+                      />
+                    )}
                   </div>
                   <div className="flex flex-col items-start gap-1">
-                    <span className="text-[11px] font-bold tracking-[0.16em] text-[#B99353]">{relEyebrow(s.relation, t)}</span>
+                    <span className="text-[11px] font-bold tracking-[0.16em] text-[#B99353]">
+                      {s.format === "childMatrix" ? t("cardChild") : relEyebrow(s.relation, t)}
+                    </span>
                     <span className="font-[Forum,serif] text-[26px] font-medium leading-[1.05]">{s.name}</span>
                     <span className="text-[13px] text-[#6B6461]">
                       <LtrText>{s.date}</LtrText>
                     </span>
                   </div>
-                  <div className="grid w-full grid-cols-5 gap-1">
-                    {order.map((id, i) => (
-                      <span
-                        key={id}
-                        className="h-1 rounded-none"
-                        style={{ background: i < s.unlockedCount ? SPHERE_TINT[id].a2 : "#E8E2EC" }}
-                      />
-                    ))}
-                  </div>
-                  <span className="text-xs text-[#6E6878]">
-                    {s.unlockedCount >= 5 ? t("cardDone") : t("cardProgress", { n: s.unlockedCount })}
-                  </span>
+                  {s.format === "childMatrix" ? (
+                    <span className="text-xs text-[#6E6878]">{t("cardChildHint")}</span>
+                  ) : (
+                    <>
+                      <div className="grid w-full grid-cols-5 gap-1">
+                        {order.map((id, i) => (
+                          <span
+                            key={id}
+                            className="h-1 rounded-none"
+                            style={{ background: i < s.unlockedCount ? SPHERE_TINT[id].a2 : "#E8E2EC" }}
+                          />
+                        ))}
+                      </div>
+                      <span className="text-xs text-[#6E6878]">
+                        {s.unlockedCount >= 5 ? t("cardDone") : t("cardProgress", { n: s.unlockedCount })}
+                      </span>
+                    </>
+                  )}
                 </button>
               </div>
             );
@@ -703,6 +786,29 @@ export function V3Cabinet({
                     })}
                   </div>
                 </div>
+                <div className="flex flex-col gap-2">
+                  <span className="text-[13px] font-bold">{t("fieldFormat")}</span>
+                  <div className="flex flex-wrap gap-2">
+                    {(["star", "childMatrix"] as const).map((id) => {
+                      const on = form.format === id;
+                      return (
+                        <button
+                          key={id}
+                          type="button"
+                          onClick={() => setForm((f) => ({ ...f, format: parseProfileFormat(id) }))}
+                          className="min-h-10 rounded-none px-3.5 py-2 text-sm font-bold"
+                          style={{
+                            background: on ? V3_INK : "transparent",
+                            color: on ? "#FFFFFF" : "#4A4441",
+                            border: on ? "none" : "1px solid rgba(43,26,51,.16)"
+                          }}
+                        >
+                          {id === "star" ? t("formatStar") : t("formatChild")}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
                 {sheet === "edit" ? (
                   <div className="flex gap-2.5 rounded-none bg-[#F6F3F3] px-3.5 py-3 text-[13px] leading-relaxed text-[#4A4441]">
                     <span className="mt-1.5 h-2 w-2 shrink-0 rounded-none" style={{ border: "1.5px solid #C78A3E" }} />
@@ -716,7 +822,7 @@ export function V3Cabinet({
                   disabled={pending}
                   className={`${V3_BTN_RED} min-h-[54px] rounded-none py-4 text-[15px] font-bold`}
                 >
-                  {sheet === "edit" ? t("save") : t("build")}
+                  {sheet === "edit" ? t("save") : form.format === "childMatrix" ? t("buildChild") : t("build")}
                 </button>
                 {sheet === "edit" && cur ? (
                   <button type="button" onClick={removeStar} className="min-h-11 bg-transparent text-sm font-bold text-[#A4472F]">

@@ -7,7 +7,11 @@ import { collectNumberLocations, countDistinctValues, matchPatternRules } from "
 import {
   ANCESTRAL_BRIDGE_IDS,
   ancestralLegacySlots,
+  CHILD_MATRIX_SPHERE,
+  CHILD_TALENT_POINTS,
+  FATAL_CONTENT_SPHERE,
   fatalLegacySlots,
+  parseProfileFormat,
   SPHERE_IDS,
   sphereContentPoints,
   sphereSlotKind
@@ -110,6 +114,12 @@ describe("calculateStar — book example 05.03.1992", () => {
     expect(sphereContentPoints("money")).toEqual(["apex", "innerLeft", "innerRight", "innerBottom"]);
     expect(sphereContentPoints("health")).toEqual(["apex", "innerLeft", "innerRight", "innerBottom"]);
     expect(sphereContentPoints("relationships")).toEqual(["apex", "innerLeft", "innerRight", "innerBottom"]);
+    expect(parseProfileFormat("childMatrix")).toBe("childMatrix");
+    expect(parseProfileFormat("star")).toBe("star");
+    expect(parseProfileFormat("other")).toBe("star");
+    expect((SPHERE_IDS as readonly string[]).includes(FATAL_CONTENT_SPHERE)).toBe(false);
+    expect((SPHERE_IDS as readonly string[]).includes(CHILD_MATRIX_SPHERE)).toBe(false);
+    expect([...CHILD_TALENT_POINTS]).toEqual(sphereContentPoints("personality"));
     expect(fatalLegacySlots()).toEqual([
       { sphere: "relationships", point: "rightBase" },
       { sphere: "health", point: "leftBase" }

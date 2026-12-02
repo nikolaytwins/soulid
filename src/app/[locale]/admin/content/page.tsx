@@ -5,9 +5,13 @@ import {
   ANCESTRAL_BRIDGE_IDS,
   ANCESTRAL_BRIDGE_SPHERES,
   ANCESTRAL_CONTENT_SPHERE,
+  CHILD_MATRIX_SPHERE,
+  CHILD_TALENT_POINTS,
+  CHILD_UPBRINGING_POINT,
   FATAL_BRIDGE_ID,
   FATAL_CONTENT_SPHERE,
   HOVER_INTRO_ARCANA,
+  HOVER_INTRO_POINT,
   SPHERE_IDS,
   SPIRIT_LOWER_POINTS,
   isAncestralBridgeId,
@@ -28,7 +32,13 @@ import { InterpretationForm } from "./interpretation-form";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-const CONTENT_SPHERES = [...SPHERE_IDS, ANCESTRAL_CONTENT_SPHERE, FATAL_CONTENT_SPHERE, "soulMission"] as const;
+const CONTENT_SPHERES = [
+  ...SPHERE_IDS,
+  ANCESTRAL_CONTENT_SPHERE,
+  FATAL_CONTENT_SPHERE,
+  CHILD_MATRIX_SPHERE,
+  "soulMission"
+] as const;
 const POINT_KEYS = {
   apex: "contentPointApex",
   leftBase: "contentPointLeft",
@@ -38,7 +48,7 @@ const POINT_KEYS = {
   innerBottom: "contentPointInnerB"
 } as const;
 
-type SpiritGroup = "birth" | "lower";
+type ContentGroup = "birth" | "lower" | "talents" | "upbringing";
 
 function isGoldDotSection(sphere: string): boolean {
   return sphere === ANCESTRAL_CONTENT_SPHERE || sphere === FATAL_CONTENT_SPHERE;
@@ -48,12 +58,22 @@ function allPointsFor(sphere: (typeof CONTENT_SPHERES)[number]): readonly string
   if (sphere === "soulMission") return ["apex"];
   if (sphere === ANCESTRAL_CONTENT_SPHERE) return ANCESTRAL_BRIDGE_IDS;
   if (sphere === FATAL_CONTENT_SPHERE) return [FATAL_BRIDGE_ID];
+  if (sphere === CHILD_MATRIX_SPHERE) return [...CHILD_TALENT_POINTS, CHILD_UPBRINGING_POINT];
   return sphereContentPoints(sphere);
 }
 
-function visiblePoints(sphere: (typeof CONTENT_SPHERES)[number], group: SpiritGroup | null): readonly string[] {
+function visiblePoints(sphere: (typeof CONTENT_SPHERES)[number], group: ContentGroup | null): readonly string[] {
   if (sphere === "spirituality") return group === "lower" ? SPIRIT_LOWER_POINTS : ["apex"];
+  if (sphere === CHILD_MATRIX_SPHERE) {
+    return group === "upbringing" ? [CHILD_UPBRINGING_POINT] : [...CHILD_TALENT_POINTS];
+  }
   return allPointsFor(sphere);
+}
+
+function defaultGroup(sphere: (typeof CONTENT_SPHERES)[number]): ContentGroup | null {
+  if (sphere === "spirituality") return "birth";
+  if (sphere === CHILD_MATRIX_SPHERE) return "talents";
+  return null;
 }
 
 export default async function AdminContent({
@@ -76,6 +96,8 @@ export default async function AdminContent({
         ? t("ancestralProgramsName")
         : id === FATAL_CONTENT_SPHERE
           ? t("fatalErrorName")
+          : id === CHILD_MATRIX_SPHERE
+            ? t("childMatrixName")
           : (productName(products.find((p) => p.sphere === id) ?? { translations: [] }, uiLocale)?.name ?? id);
 
   const ancestralPointLabel = (id: AncestralBridgeId) => {
@@ -89,52 +111,64 @@ export default async function AdminContent({
 
   if (sphere === ANCESTRAL_CONTENT_SPHERE) {
     await ensureAncestralCatalog();
-    await ensureHoverIntroCatalog();
   } else if (sphere === FATAL_CONTENT_SPHERE) {
     await ensureFatalCatalog();
-    await ensureHoverIntroCatalog();
   } else await ensureSphereCatalog(sphere, allPointsFor(sphere));
+  await ensureHoverIntroCatalog();
 
-  const spiritGroup: SpiritGroup | null =
+  const contentGroup: ContentGroup | null =
     sphere === "spirituality"
       ? sp.group === "lower" || (sp.point ? (SPIRIT_LOWER_POINTS as readonly string[]).includes(sp.point) : false)
         ? "lower"
         : "birth"
-      : null;
-  const points = visiblePoints(sphere, spiritGroup);
+      : sphere === CHILD_MATRIX_SPHERE
+        ? sp.group === "upbringing" || sp.point === CHILD_UPBRINGING_POINT
+          ? "upbringing"
+          : "talents"
+        : null;
+  const points = visiblePoints(sphere, contentGroup);
   const point = points.includes(sp.point ?? "") ? (sp.point as string) : points[0];
   const contentLocale = sp.locale === "en" || sp.locale === "ar" ? sp.locale : "ru";
-  const showHoverIntro = isGoldDotSection(sphere);
+  const goldHover = isGoldDotSection(sphere);
+  const introPoint = goldHover ? point : HOVER_INTRO_POINT;
 
   const rows = await prisma.interpretation.findMany({
     where: { sphere, point, locale: contentLocale, NOT: { arcanaValue: HOVER_INTRO_ARCANA } },
     orderBy: { arcanaValue: "asc" }
   });
-  const introRow = showHoverIntro
-    ? await prisma.interpretation.findUnique({
-        where: {
-          sphere_point_arcanaValue_locale: {
-            sphere,
-            point,
-            arcanaValue: HOVER_INTRO_ARCANA,
-            locale: contentLocale
-          }
-        }
-      })
-    : null;
+  const introRow = await prisma.interpretation.findUnique({
+    where: {
+      sphere_point_arcanaValue_locale: {
+        sphere,
+        point: introPoint,
+        arcanaValue: HOVER_INTRO_ARCANA,
+        locale: contentLocale
+      }
+    }
+  });
 
   const href = (next: { sphere?: string; point?: string; locale?: string; group?: string }) => {
     const nextSphere = (next.sphere ?? sphere) as (typeof CONTENT_SPHERES)[number];
-    const nextGroup: SpiritGroup | null =
-      nextSphere === "spirituality"
-        ? next.group === "lower" || next.group === "birth"
+    let nextGroup: ContentGroup | null = null;
+    if (nextSphere === "spirituality") {
+      nextGroup =
+        next.group === "lower" || next.group === "birth"
           ? next.group
           : next.point && (SPIRIT_LOWER_POINTS as readonly string[]).includes(next.point)
             ? "lower"
             : next.point === "apex"
               ? "birth"
-              : (spiritGroup ?? "birth")
-        : null;
+              : (contentGroup === "lower" || contentGroup === "birth" ? contentGroup : "birth");
+    } else if (nextSphere === CHILD_MATRIX_SPHERE) {
+      nextGroup =
+        next.group === "upbringing" || next.point === CHILD_UPBRINGING_POINT
+          ? "upbringing"
+          : next.group === "talents"
+            ? "talents"
+            : contentGroup === "upbringing" && nextSphere === sphere
+              ? "upbringing"
+              : "talents";
+    }
     const nextPoints = visiblePoints(nextSphere, nextGroup);
     const requested = next.point ?? (nextSphere === sphere ? point : nextPoints[0]);
     const nextPoint = nextPoints.includes(requested) ? requested : nextPoints[0];
@@ -147,21 +181,25 @@ export default async function AdminContent({
     return `/admin/content?${qs.toString()}`;
   };
 
-  const pointLabel = isAncestralBridgeId(point)
-    ? ancestralPointLabel(point)
-    : sphere === FATAL_CONTENT_SPHERE || point === FATAL_BRIDGE_ID
-      ? t("fatalErrorName")
-      : sphere === "spirituality" && point === "apex"
-        ? demoPointLabel(sphere, point, uiLocale)
-        : sphere === "spirituality" && point === "leftBase"
-          ? t("contentPointTriLeft")
-          : sphere === "spirituality" && point === "rightBase"
-            ? t("contentPointTriRight")
-            : point === "leftBase" || point === "rightBase"
-              ? demoPointLabel(sphere, point, uiLocale)
-              : t(POINT_KEYS[point as keyof typeof POINT_KEYS], { arcana });
+  const pointLabel =
+    point === CHILD_UPBRINGING_POINT
+      ? t("contentUpbringing")
+      : isAncestralBridgeId(point)
+        ? ancestralPointLabel(point)
+        : sphere === FATAL_CONTENT_SPHERE || point === FATAL_BRIDGE_ID
+          ? t("fatalErrorName")
+          : sphere === "spirituality" && point === "apex"
+            ? demoPointLabel(sphere, point, uiLocale)
+            : sphere === "spirituality" && point === "leftBase"
+              ? t("contentPointTriLeft")
+              : sphere === "spirituality" && point === "rightBase"
+                ? t("contentPointTriRight")
+                : point === "leftBase" || point === "rightBase"
+                  ? demoPointLabel(sphere, point, uiLocale)
+                  : t(POINT_KEYS[point as keyof typeof POINT_KEYS], { arcana });
 
   function pointPillLabel(id: string) {
+    if (id === CHILD_UPBRINGING_POINT) return t("contentUpbringing");
     if (isAncestralBridgeId(id)) return ancestralPointLabel(id);
     if (id === FATAL_BRIDGE_ID) return t("fatalErrorName");
     if (sphere === "spirituality" && id === "apex") return demoPointLabel(sphere, id, uiLocale);
@@ -172,6 +210,33 @@ export default async function AdminContent({
     }
     return t(POINT_KEYS[id as keyof typeof POINT_KEYS], { arcana });
   }
+
+  const hoverIntroForm = introRow ? (
+    <section className="flex flex-col gap-3 rounded-none border border-[#B99353] bg-[rgba(185,147,83,.08)] p-5">
+      <div>
+        <h2 className="font-[Forum,serif] text-2xl font-normal tracking-[0.02em]">
+          {goldHover ? t("contentHoverIntroOnPoint") : t("contentHoverIntroOnSphere")}
+        </h2>
+        <p className="mt-1 max-w-2xl text-sm text-muted">
+          {goldHover
+            ? t("contentHoverIntroOnPointLead")
+            : t("contentHoverIntroOnSphereLead", { name: sphereName(sphere) })}
+        </p>
+      </div>
+      <InterpretationForm
+        id={introRow.id}
+        arcanaValue={introRow.arcanaValue}
+        contentType={introRow.contentType}
+        initialOrigin={introRow.origin}
+        title={introRow.title}
+        edit={parseEditableBody(introRow.contentType, introRow.body)}
+        sphereName={sphereName(sphere)}
+        arcanaWord={arcana}
+        pointLabel={goldHover ? pointLabel : sphereName(sphere)}
+        variant="intro"
+      />
+    </section>
+  ) : null;
 
   return (
     <div className="flex flex-col gap-6">
@@ -187,7 +252,12 @@ export default async function AdminContent({
         {sphere === FATAL_CONTENT_SPHERE ? (
           <p className="mt-2 max-w-2xl text-sm text-muted">{t("contentLeadFatal")}</p>
         ) : null}
-        {showHoverIntro ? <p className="mt-2 max-w-2xl text-sm text-muted">{t("contentLeadHoverIntro")}</p> : null}
+        {sphere === CHILD_MATRIX_SPHERE ? (
+          <p className="mt-2 max-w-2xl text-sm text-muted">{t("contentLeadChild")}</p>
+        ) : null}
+        {sphere !== CHILD_MATRIX_SPHERE ? (
+          <p className="mt-2 max-w-2xl text-sm text-muted">{t("contentLeadHoverIntro")}</p>
+        ) : null}
         <p className="mt-2 max-w-2xl text-sm text-muted">{t("contentAutoNote")}</p>
       </div>
 
@@ -197,7 +267,7 @@ export default async function AdminContent({
             key={id}
             href={href({
               sphere: id,
-              group: id === "spirituality" ? "birth" : undefined,
+              group: defaultGroup(id) ?? undefined,
               point: undefined
             })}
             className={`rounded-none px-3.5 py-1.5 text-sm no-underline ${sphere === id ? "admin-pill-on" : "admin-pill-off"}`}
@@ -207,19 +277,38 @@ export default async function AdminContent({
         ))}
       </div>
 
+      {!goldHover && sphere !== CHILD_MATRIX_SPHERE ? hoverIntroForm : null}
+
       {sphere === "spirituality" ? (
         <div className="flex flex-wrap gap-2">
           <Link
             href={href({ group: "birth", point: "apex" })}
-            className={`rounded-none px-3.5 py-1.5 text-sm no-underline ${spiritGroup === "birth" ? "admin-pill-on" : "admin-pill-off"}`}
+            className={`rounded-none px-3.5 py-1.5 text-sm no-underline ${contentGroup === "birth" ? "admin-pill-on" : "admin-pill-off"}`}
           >
             {t("contentSpiritBirth")}
           </Link>
           <Link
             href={href({ group: "lower", point: "leftBase" })}
-            className={`rounded-none px-3.5 py-1.5 text-sm no-underline ${spiritGroup === "lower" ? "admin-pill-on" : "admin-pill-off"}`}
+            className={`rounded-none px-3.5 py-1.5 text-sm no-underline ${contentGroup === "lower" ? "admin-pill-on" : "admin-pill-off"}`}
           >
             {t("contentSpiritLower")}
+          </Link>
+        </div>
+      ) : null}
+
+      {sphere === CHILD_MATRIX_SPHERE ? (
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href={href({ group: "talents", point: "apex" })}
+            className={`rounded-none px-3.5 py-1.5 text-sm no-underline ${contentGroup === "talents" ? "admin-pill-on" : "admin-pill-off"}`}
+          >
+            {t("contentChildTalents")}
+          </Link>
+          <Link
+            href={href({ group: "upbringing", point: CHILD_UPBRINGING_POINT })}
+            className={`rounded-none px-3.5 py-1.5 text-sm no-underline ${contentGroup === "upbringing" ? "admin-pill-on" : "admin-pill-off"}`}
+          >
+            {t("contentChildUpbringing")}
           </Link>
         </div>
       ) : null}
@@ -229,7 +318,7 @@ export default async function AdminContent({
           {points.map((id) => (
             <Link
               key={id}
-              href={href({ point: id, group: spiritGroup ?? undefined })}
+              href={href({ point: id, group: contentGroup ?? undefined })}
               className={`rounded-none px-3.5 py-1.5 text-sm no-underline ${point === id ? "admin-pill-on" : "admin-pill-off"}`}
             >
               {pointPillLabel(id)}
@@ -242,7 +331,7 @@ export default async function AdminContent({
         {(["ru", "en", "ar"] as const).map((l) => (
           <Link
             key={l}
-            href={href({ locale: l, group: spiritGroup ?? undefined })}
+            href={href({ locale: l, group: contentGroup ?? undefined })}
             className={`rounded-none px-3 py-1 text-xs font-semibold no-underline ${
               contentLocale === l ? "admin-pill-on" : "admin-pill-off"
             }`}
@@ -252,34 +341,25 @@ export default async function AdminContent({
         ))}
         <span className="text-sm text-muted">
           {sphereName(sphere)}
-          {spiritGroup ? ` · ${spiritGroup === "birth" ? t("contentSpiritBirth") : t("contentSpiritLower")}` : ""} ·{" "}
+          {contentGroup
+            ? ` · ${
+                contentGroup === "birth"
+                  ? t("contentSpiritBirth")
+                  : contentGroup === "lower"
+                    ? t("contentSpiritLower")
+                    : contentGroup === "upbringing"
+                      ? t("contentChildUpbringing")
+                      : t("contentChildTalents")
+              }`
+            : ""} ·{" "}
           {pointLabel} · {t("contentArcanaCount", { n: rows.length })}
         </span>
       </div>
 
-      {showHoverIntro && introRow ? (
-        <section className="flex flex-col gap-3 rounded-none border border-[#B99353] bg-[rgba(185,147,83,.08)] p-5">
-          <div>
-            <h2 className="font-[Forum,serif] text-2xl font-normal tracking-[0.02em]">{t("contentHoverIntroOnPoint")}</h2>
-            <p className="mt-1 max-w-2xl text-sm text-muted">{t("contentHoverIntroOnPointLead")}</p>
-          </div>
-          <InterpretationForm
-            id={introRow.id}
-            arcanaValue={introRow.arcanaValue}
-            contentType={introRow.contentType}
-            initialOrigin={introRow.origin}
-            title={introRow.title}
-            edit={parseEditableBody(introRow.contentType, introRow.body)}
-            sphereName={sphereName(sphere)}
-            arcanaWord={arcana}
-            pointLabel={pointLabel}
-            variant="intro"
-          />
-        </section>
-      ) : null}
+      {goldHover ? hoverIntroForm : null}
 
       <section className="flex flex-col gap-4">
-        {showHoverIntro ? (
+        {goldHover ? (
           <div>
             <h2 className="font-[Forum,serif] text-2xl font-normal tracking-[0.02em]">{t("contentReadingsOnPoint")}</h2>
             <p className="mt-1 max-w-2xl text-sm text-muted">{t("contentReadingsOnPointLead", { arcana })}</p>

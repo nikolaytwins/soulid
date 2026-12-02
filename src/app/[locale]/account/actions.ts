@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import bcrypt from "bcryptjs";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { calculateStar } from "@/lib/engine";
+import { calculateStar, parseProfileFormat } from "@/lib/engine";
 import { isValidCalendarDate } from "@/lib/engine/reduce";
 import { loadStarFormula } from "@/lib/domain/formula";
 import { ensureFreeEntitlements } from "@/lib/domain/access";
@@ -40,6 +40,7 @@ export async function createStarAction(form: FormData) {
   const name = String(form.get("name") ?? "").trim();
   const date = String(form.get("date") ?? "");
   const relation = parseRelation(String(form.get("relation") ?? "partner"));
+  const format = parseProfileFormat(String(form.get("format") ?? "star"));
   if (!name) return { ok: false as const, error: "name" };
   const dob = parseDob(date);
   if (!dob) return { ok: false as const, error: "date" };
@@ -50,6 +51,7 @@ export async function createStarAction(form: FormData) {
       dateOfBirth: result.isoDate,
       displayName: name.slice(0, 80),
       relation,
+      format,
       calculationJson: JSON.stringify(result),
       locale: user.locale ?? "ru"
     }
@@ -66,6 +68,7 @@ export async function updateStarAction(form: FormData) {
   const name = String(form.get("name") ?? "").trim();
   const date = String(form.get("date") ?? "");
   const relation = parseRelation(String(form.get("relation") ?? "self"));
+  const format = parseProfileFormat(String(form.get("format") ?? "star"));
   if (!name) return { ok: false as const, error: "name" };
   const dob = parseDob(date);
   if (!dob) return { ok: false as const, error: "date" };
@@ -76,9 +79,10 @@ export async function updateStarAction(form: FormData) {
   const data: {
     displayName: string;
     relation: (typeof STAR_RELATIONS)[number];
+    format: ReturnType<typeof parseProfileFormat>;
     dateOfBirth?: string;
     calculationJson?: string;
-  } = { displayName: name.slice(0, 80), relation };
+  } = { displayName: name.slice(0, 80), relation, format };
   if (dateChanged) {
     const result = calculateStar(dob, { formula: await loadStarFormula() });
     data.dateOfBirth = result.isoDate;

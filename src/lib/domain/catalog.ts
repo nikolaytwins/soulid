@@ -103,20 +103,42 @@ export async function getSetting(key: string, fallback = ""): Promise<string> {
 }
 
 export async function ensureFatalErrorProduct() {
+  const paidSphere = await prisma.product.findFirst({
+    where: {
+      kind: "sphere",
+      isActive: true,
+      isFree: false,
+      NOT: { sphere: "fatalError" },
+      OR: [{ priceAmount: { gt: 0 } }, { priceAmountUsd: { gt: 0 } }]
+    },
+    orderBy: { sortOrder: "asc" }
+  });
+  const priceAmount = paidSphere && paidSphere.priceAmount > 0 ? paidSphere.priceAmount : 249000;
+  const priceAmountUsd = paidSphere && (paidSphere.priceAmountUsd ?? 0) > 0 ? paidSphere.priceAmountUsd! : 2500;
+
   const existing = await prisma.product.findFirst({
     where: { OR: [{ sku: FATAL_ERROR_SKU }, { sphere: "fatalError", kind: "sphere" }] },
     include: { translations: true }
   });
   await prisma.unlockRule.deleteMany({ where: { sphere: "fatalError" } });
-  if (existing) return existing;
+  if (existing) {
+    if (existing.priceAmount !== priceAmount || existing.priceAmountUsd !== priceAmountUsd || existing.isFree) {
+      return prisma.product.update({
+        where: { id: existing.id },
+        data: { priceAmount, priceAmountUsd, isFree: false, isActive: true },
+        include: { translations: true }
+      });
+    }
+    return existing;
+  }
   return prisma.product.create({
     data: {
       sku: FATAL_ERROR_SKU,
       sphere: "fatalError",
       kind: "sphere",
       sortOrder: 50,
-      priceAmount: 249000,
-      priceAmountUsd: 2500,
+      priceAmount,
+      priceAmountUsd,
       currency: "RUB",
       isActive: true,
       isFree: false,

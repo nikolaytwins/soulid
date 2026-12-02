@@ -1,5 +1,7 @@
 import {
   ANCESTRAL_CONTENT_SPHERE,
+  CHILD_MATRIX_SPHERE,
+  CHILD_UPBRINGING_POINT,
   FATAL_BRIDGE_ID,
   FATAL_CONTENT_SPHERE,
   SPHERE_IDS,
@@ -29,7 +31,8 @@ const SPHERE_NAME: Record<string, { ru: string; en: string; ar: string }> = {
   health: { ru: "Здоровье", en: "Health", ar: "الصحة" },
   soulMission: { ru: "Миссия души", en: "Soul mission", ar: "مهمة الروح" },
   ancestralPrograms: { ru: "Родовые программы", en: "Ancestral programs", ar: "برامج الأسلاف" },
-  fatalError: { ru: "Роковая ошибка", en: "Fatal error", ar: "الخطأ القدري" }
+  fatalError: { ru: "Роковая ошибка", en: "Fatal error", ar: "الخطأ القدري" },
+  childMatrix: { ru: "Детская матрица", en: "Child matrix", ar: "مصفوفة الطفل" }
 };
 
 function loc(pack: { ru: string; en: string; ar: string }, locale: string): string {
@@ -40,6 +43,9 @@ function loc(pack: { ru: string; en: string; ar: string }, locale: string): stri
 
 export function demoPointKind(sphere: string, point: string): PointKind {
   if (sphere === "soulMission") return "soul_mission";
+  if (sphere === CHILD_MATRIX_SPHERE) {
+    return point === CHILD_UPBRINGING_POINT ? "apex" : sphereSlotKind("personality", point as SpherePointId);
+  }
   if (sphere === ANCESTRAL_CONTENT_SPHERE && isAncestralBridgeId(point)) return "ancestral_program";
   if (sphere === FATAL_CONTENT_SPHERE && point === FATAL_BRIDGE_ID) return "fatal_error";
   if ((SPHERE_IDS as readonly string[]).includes(sphere) && (SPHERE_POINT_IDS as readonly string[]).includes(point)) {
@@ -49,6 +55,12 @@ export function demoPointKind(sphere: string, point: string): PointKind {
 }
 
 export function demoPointLabel(sphere: string, point: string, locale: string): string {
+  if (sphere === CHILD_MATRIX_SPHERE && point === CHILD_UPBRINGING_POINT) {
+    return loc(
+      { ru: "Рекомендация к воспитанию", en: "Upbringing recommendation", ar: "توصية للتربية" },
+      locale
+    );
+  }
   return loc(KIND_LABEL[demoPointKind(sphere, point)], locale);
 }
 

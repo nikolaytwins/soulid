@@ -28,7 +28,20 @@ export function isAncestralBridgeId(id: string): id is AncestralBridgeId {
 export const FATAL_BRIDGE_ID = "p45" as const;
 export const FATAL_CONTENT_SPHERE = "fatalError" as const;
 
-/** Expert-written hover explanation for ancestral / fatal sections (not an arcana reading). */
+/** Child matrix: talent readings + upbringing advice, stored apart from the adult star. */
+export const CHILD_MATRIX_SPHERE = "childMatrix" as const;
+export const CHILD_TALENT_POINTS = ["apex", "innerLeft", "innerRight", "innerBottom"] as const;
+export type ChildTalentPoint = (typeof CHILD_TALENT_POINTS)[number];
+export const CHILD_UPBRINGING_POINT = "upbringing" as const;
+
+export const PROFILE_FORMATS = ["star", "childMatrix"] as const;
+export type ProfileFormat = (typeof PROFILE_FORMATS)[number];
+
+export function parseProfileFormat(raw: string | null | undefined): ProfileFormat {
+  return (PROFILE_FORMATS as readonly string[]).includes(raw ?? "") ? (raw as ProfileFormat) : "star";
+}
+
+/** Expert-written hover explanation (not an arcana reading). */
 export const HOVER_INTRO_POINT = "hoverIntro" as const;
 export const HOVER_INTRO_ARCANA = 0;
 

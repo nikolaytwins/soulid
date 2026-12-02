@@ -6,6 +6,7 @@ import {
   ensureFreeEntitlements,
   getUnlockOrder,
   getUnlockedSpheres,
+  entitlementIsReadable,
   nextPurchasable,
   remainingSpheres
 } from "@/lib/domain/access";
@@ -65,13 +66,17 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Sphere is only available in the complete package" }, { status: 400 });
     }
     const inSequence = (SPHERE_IDS as readonly string[]).includes(product.sphere);
+    const extraRow = inSequence
+      ? null
+      : await prisma.entitlement.findUnique({
+          where: { profileId_sphere: { profileId: profile.id, sphere: product.sphere } },
+          include: { purchase: { select: { status: true, paidAt: true } } }
+        });
     const already = inSequence
       ? unlocked.has(product.sphere as SphereId)
-      : Boolean(
-          await prisma.entitlement.findUnique({
-            where: { profileId_sphere: { profileId: profile.id, sphere: product.sphere } }
-          })
-        );
+      : extraRow
+        ? entitlementIsReadable(extraRow, new Set())
+        : false;
     if (already) {
       return NextResponse.json({
         url: `${process.env.APP_URL ?? new URL(req.url).origin}/${session.user.locale ?? "ru"}/star/${profile.id}?paid=1`,

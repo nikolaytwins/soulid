@@ -2,10 +2,14 @@ import { prisma } from "@/lib/db";
 import {
   ANCESTRAL_BRIDGE_IDS,
   ANCESTRAL_CONTENT_SPHERE,
+  CHILD_MATRIX_SPHERE,
+  CHILD_TALENT_POINTS,
+  CHILD_UPBRINGING_POINT,
   FATAL_BRIDGE_ID,
   FATAL_CONTENT_SPHERE,
   HOVER_INTRO_ARCANA,
   HOVER_INTRO_POINT,
+  SPHERE_IDS,
   ancestralLegacySlots,
   fatalLegacySlots,
   type AncestralBridgeId,
@@ -23,52 +27,10 @@ export async function getInterpretation(params: {
   value: number;
   locale: string;
 }): Promise<ContentBlock | null> {
-  const row =
-    (await prisma.interpretation.findUnique({
-      where: {
-        sphere_point_arcanaValue_locale: {
-          sphere: params.sphere,
-          point: params.point,
-          arcanaValue: params.value,
-          locale: params.locale
-        }
-      }
-    })) ??
-    (await prisma.interpretation.findUnique({
-      where: {
-        sphere_point_arcanaValue_locale: {
-          sphere: params.sphere,
-          point: params.point,
-          arcanaValue: params.value,
-          locale: "en"
-        }
-      }
-    }));
-
-  const source = row ?? {
-    ...buildDemoInterpretation(params),
-    isDemo: true
-  };
-
-  try {
-    const parsed = JSON.parse(source.body) as {
-      paragraphs?: string[];
-      lead?: string;
-      blocks?: { mark: string; label: string; text: string }[];
-    };
-    if (source.contentType === "structured" && parsed.blocks) {
-      return { type: "structured", title: source.title, blocks: parsed.blocks, isDemo: source.isDemo };
-    }
-    return {
-      type: "plain",
-      title: source.title,
-      lead: parsed.lead,
-      paragraphs: parsed.paragraphs ?? [source.body],
-      isDemo: source.isDemo
-    };
-  } catch {
-    return { type: "plain", title: source.title, paragraphs: [source.body], isDemo: source.isDemo };
-  }
+  const canonical = await findInterpretation(params.sphere, params.point, params.value, params.locale);
+  if (isUsableReading(canonical) && canonical) return parseInterpretationRow(canonical);
+  const demo = buildDemoInterpretation(params);
+  return parseInterpretationRow({ ...demo, isDemo: true });
 }
 
 export type EditableBlock = { mark: string; label: string; text: string };
@@ -191,12 +153,13 @@ export async function getAncestralInterpretation(params: {
     if (isUsableReading(legacy) && legacy) return parseInterpretationRow(legacy);
   }
 
-  return getInterpretation({
+  const demo = buildDemoInterpretation({
     sphere: ANCESTRAL_CONTENT_SPHERE,
     point: params.bridge,
     value: params.value,
     locale: params.locale
   });
+  return parseInterpretationRow({ ...demo, isDemo: true });
 }
 
 export async function getFatalInterpretation(params: {
@@ -211,12 +174,57 @@ export async function getFatalInterpretation(params: {
     if (isUsableReading(legacy) && legacy) return parseInterpretationRow(legacy);
   }
 
-  return getInterpretation({
+  const demo = buildDemoInterpretation({
     sphere: FATAL_CONTENT_SPHERE,
     point: FATAL_BRIDGE_ID,
     value: params.value,
     locale: params.locale
   });
+  return parseInterpretationRow({ ...demo, isDemo: true });
+}
+
+export async function getChildTalentInterpretation(params: {
+  point: string;
+  value: number;
+  locale: string;
+}): Promise<ContentBlock | null> {
+  const canonical = await findInterpretation(CHILD_MATRIX_SPHERE, params.point, params.value, params.locale);
+  if (isUsableReading(canonical) && canonical) return parseInterpretationRow(canonical);
+
+  const adult = await findInterpretation("personality", params.point, params.value, params.locale);
+  if (isUsableReading(adult) && adult) return parseInterpretationRow(adult);
+
+  const demo = buildDemoInterpretation({
+    sphere: CHILD_MATRIX_SPHERE,
+    point: params.point,
+    value: params.value,
+    locale: params.locale
+  });
+  return parseInterpretationRow({ ...demo, isDemo: true });
+}
+
+export async function getUpbringingInterpretation(params: {
+  value: number;
+  locale: string;
+}): Promise<ContentBlock | null> {
+  const canonical = await findInterpretation(
+    CHILD_MATRIX_SPHERE,
+    CHILD_UPBRINGING_POINT,
+    params.value,
+    params.locale
+  );
+  if (isUsableReading(canonical) && canonical) return parseInterpretationRow(canonical);
+  const demo = buildDemoInterpretation({
+    sphere: CHILD_MATRIX_SPHERE,
+    point: CHILD_UPBRINGING_POINT,
+    value: params.value,
+    locale: params.locale
+  });
+  return parseInterpretationRow({ ...demo, isDemo: true });
+}
+
+export async function ensureChildMatrixCatalog(): Promise<void> {
+  await ensureSphereCatalog(CHILD_MATRIX_SPHERE, [...CHILD_TALENT_POINTS, CHILD_UPBRINGING_POINT]);
 }
 
 export function isMeaningfulContent(block: ContentBlock | null): block is ContentBlock {
@@ -249,7 +257,7 @@ async function hoverIntroRow(sphere: string, point: string, locale: string) {
   });
 }
 
-/** Expert hover copy for one gold inner-pentagon point. Empty until filled. */
+/** Expert hover copy for a sphere or gold point. Empty until filled. */
 export async function getHoverIntro(sphere: string, point: string, locale: string): Promise<ContentBlock | null> {
   const locales = locale === "en" ? ["en"] : [locale, "en"];
   const points = point === HOVER_INTRO_POINT ? [HOVER_INTRO_POINT] : [point, HOVER_INTRO_POINT];
@@ -266,10 +274,12 @@ export async function getHoverIntro(sphere: string, point: string, locale: strin
 
 const EMPTY_PLAIN = JSON.stringify({ paragraphs: [""] });
 
-const HOVER_INTRO_SLOTS = [
+const HOVER_INTRO_SLOTS: { sphere: string; point: string }[] = [
+  ...SPHERE_IDS.map((sphere) => ({ sphere, point: HOVER_INTRO_POINT })),
+  { sphere: "soulMission", point: HOVER_INTRO_POINT },
   ...ANCESTRAL_BRIDGE_IDS.map((point) => ({ sphere: ANCESTRAL_CONTENT_SPHERE, point })),
   { sphere: FATAL_CONTENT_SPHERE, point: FATAL_BRIDGE_ID }
-] as const;
+];
 
 export async function ensureHoverIntroCatalog(): Promise<void> {
   const locales = ["ru", "en", "ar"] as const;

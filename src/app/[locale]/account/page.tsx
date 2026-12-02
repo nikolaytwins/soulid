@@ -6,7 +6,7 @@ import { formatDob } from "@/lib/domain/star-page";
 import { formatMoney, formatProductPrice, isIndividuallySold, productName } from "@/lib/domain/catalog";
 import { ensureFreeEntitlements, getUnlockOrder, nextPurchasable } from "@/lib/domain/access";
 import { parseRelation } from "@/lib/domain/relations";
-import { SPHERE_IDS, type SphereId, type StarResult } from "@/lib/engine";
+import { parseProfileFormat, SPHERE_IDS, type SphereId, type StarResult } from "@/lib/engine";
 import { userHasPassword } from "@/lib/auth-ticket";
 import { V3Cabinet as Cabinet, type CabinetPurchase, type CabinetStarData } from "@/components/v3/Cabinet";
 import type { CabinetStarLabels } from "@/components/account/CabinetStar";
@@ -106,6 +106,7 @@ export default async function AccountPage({
       id: p.id,
       name,
       relation,
+      format: parseProfileFormat(p.format),
       date: formatDob(p.dateOfBirth, locale),
       unlockedCount: order.filter((s) => unlocked.has(s)).length,
       unlocked: order.filter((s) => unlocked.has(s)),

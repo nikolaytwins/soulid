@@ -2,6 +2,9 @@ import { prisma } from "@/lib/db";
 import {
   ANCESTRAL_BRIDGE_IDS,
   ANCESTRAL_CONTENT_SPHERE,
+  CHILD_MATRIX_SPHERE,
+  CHILD_TALENT_POINTS,
+  CHILD_UPBRINGING_POINT,
   FATAL_BRIDGE_ID,
   FATAL_CONTENT_SPHERE,
   SPHERE_IDS,
@@ -78,7 +81,9 @@ export async function listIngestSlots(params: {
     ...SPHERE_IDS.flatMap((sphere) => sphereContentPoints(sphere).map((point) => ({ sphere, point }))),
     { sphere: "soulMission", point: "apex" },
     ...ANCESTRAL_BRIDGE_IDS.map((point) => ({ sphere: ANCESTRAL_CONTENT_SPHERE, point })),
-    { sphere: FATAL_CONTENT_SPHERE, point: FATAL_BRIDGE_ID }
+    { sphere: FATAL_CONTENT_SPHERE, point: FATAL_BRIDGE_ID },
+    ...CHILD_TALENT_POINTS.map((point) => ({ sphere: CHILD_MATRIX_SPHERE, point })),
+    { sphere: CHILD_MATRIX_SPHERE, point: CHILD_UPBRINGING_POINT }
   ];
 
   const all: IngestSlot[] = [];
@@ -110,7 +115,7 @@ export async function listIngestSlots(params: {
 
 export function ingestCatalogMeta() {
   return {
-    spheres: [...SPHERE_IDS, "soulMission", ANCESTRAL_CONTENT_SPHERE, FATAL_CONTENT_SPHERE],
+    spheres: [...SPHERE_IDS, "soulMission", ANCESTRAL_CONTENT_SPHERE, FATAL_CONTENT_SPHERE, CHILD_MATRIX_SPHERE],
     points: {
       sphere: {
         apex: "Main arcana of the sphere (spirituality apex = month of birth)",
@@ -119,7 +124,8 @@ export function ingestCatalogMeta() {
         innerBottom: "Inner bottom"
       },
       ancestralPrograms: [...ANCESTRAL_BRIDGE_IDS],
-      fatalError: [FATAL_BRIDGE_ID]
+      fatalError: [FATAL_BRIDGE_ID],
+      childMatrix: [...CHILD_TALENT_POINTS, CHILD_UPBRINGING_POINT]
     },
     arcanaRange: { min: 1, max: 22 },
     locales: ["ru", "en", "ar"] as const,

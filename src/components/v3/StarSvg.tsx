@@ -40,6 +40,18 @@ const R = V3_RED;
 const INK = V3_INK;
 const F = "Forum, serif";
 
+function sphereLabelLines(name: string): string[] {
+  const words = name
+    .toUpperCase()
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (words.length <= 1) return words.length ? words : [""];
+  if (words.length === 2) return words;
+  const mid = words.length === 3 ? 1 : Math.ceil(words.length / 2);
+  return [words.slice(0, mid).join(" "), words.slice(mid).join(" ")];
+}
+
 function Lock({ x, y, s, color }: { x: number; y: number; s: number; color: string }) {
   return h(
     "g",
@@ -408,12 +420,6 @@ export function V2StarSvg(props: Props) {
     const st = zoneState(sphere, props.activeSphere, unlocked, props.nextSphere);
     // Apex number is the free preview arcana — always visible.
     const vis = true;
-    const ev = {
-      onClick: () => props.onSphere(sphere),
-      onMouseEnter: () => props.onHoverZone(i),
-      onMouseLeave: () => props.onHoverZone(null),
-      style: { cursor: "pointer" as const }
-    };
     const apexEv = {
       onClick: () => props.onSphere(sphere),
       onPointerEnter: () => {
@@ -439,7 +445,7 @@ export function V2StarSvg(props: Props) {
     );
     el.push(h("circle", { key: K(), cx: p[0], cy: p[1], r: 14, fill: "transparent", ...apexEv }));
 
-    const q = polar(OUTER_ANGLES[i], 121);
+    const q = polar(OUTER_ANGLES[i], 118);
     const nsz = 20 * (mobile ? 1.08 : 1);
     if (vis) {
       el.push(
@@ -454,7 +460,7 @@ export function V2StarSvg(props: Props) {
             fontSize: nsz,
             fill: R,
             fontFamily: F,
-            ...ev
+            ...apexEv
           },
           outerValues[i]
         )
@@ -463,24 +469,29 @@ export function V2StarSvg(props: Props) {
       el.push(h(Lock, { key: K(), x: q[0], y: q[1] - 0.8, s: 1.35, color: st === "next" ? R : G }));
     }
 
-    const ly = i === 0 ? q[1] - 16 : q[1] + 15;
+    const lines = sphereLabelLines(props.labels[sphere] || "");
+    const lineH = 8.4 * fs;
+    const lab = polar(OUTER_ANGLES[i], 146);
+    const startY = lab[1] - ((lines.length - 1) * lineH) / 2;
     el.push(
       h(
         "text",
         {
           key: K(),
-          x: q[0],
-          y: ly,
+          x: lab[0],
+          y: startY,
           textAnchor: "middle",
           dominantBaseline: "central",
-          fontSize: 6.4 * fs,
-          letterSpacing: 0.9,
+          fontSize: 6.1 * fs,
+          letterSpacing: lines.length > 1 ? 0.3 : 0.7,
           fill: st === "active" ? R : INK,
           opacity: st === "locked" ? 0.45 : 1,
           fontFamily: F,
-          ...ev
+          ...apexEv
         },
-        (props.labels[sphere] || "").toUpperCase()
+        lines.map((line, li) =>
+          h("tspan", { key: `${sphere}-ln-${li}`, x: lab[0], dy: li === 0 ? 0 : lineH }, line)
+        )
       )
     );
   });
@@ -488,7 +499,7 @@ export function V2StarSvg(props: Props) {
   return h(
     "svg",
     {
-      viewBox: "-155 -152 310 276",
+      viewBox: "-172 -170 344 328",
       style: { width: "100%", display: "block", overflow: "visible" },
       dir: "ltr"
     },

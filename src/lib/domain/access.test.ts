@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { entitlementIsReadable } from "./access-gate";
+import { entitlementIsReadable, isAncestralReadable } from "./access-gate";
 
 describe("paid reading gate", () => {
   const free = new Set(["personality"]);
@@ -54,5 +54,23 @@ describe("paid reading gate", () => {
 
   it("opens the starter (first) sphere without a free product flag", () => {
     expect(entitlementIsReadable({ sphere: "personality", source: "starter", purchase: null }, new Set())).toBe(true);
+  });
+});
+
+describe("ancestral program gate", () => {
+  it("stays locked while only one neighbouring sphere is open", () => {
+    expect(isAncestralReadable(["personality", "spirituality"], new Set(["personality"]))).toBe(false);
+    expect(isAncestralReadable(["health", "personality"], new Set(["personality"]))).toBe(false);
+  });
+
+  it("opens only when both neighbouring spheres are unlocked", () => {
+    expect(isAncestralReadable(["personality", "spirituality"], new Set(["personality", "spirituality"]))).toBe(true);
+    expect(isAncestralReadable(["spirituality", "money"], new Set(["spirituality"]))).toBe(false);
+    expect(isAncestralReadable(["health", "personality"], new Set(["personality", "health"]))).toBe(true);
+  });
+
+  it("stays locked without both neighbours, even if the starter sphere is open", () => {
+    expect(isAncestralReadable([], new Set(["personality"]))).toBe(false);
+    expect(isAncestralReadable(["relationships", "health"], new Set(["personality", "relationships"]))).toBe(false);
   });
 });

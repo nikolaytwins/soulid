@@ -1,3 +1,11 @@
+/** Ancestral program opens only when both neighbouring spheres are fully unlocked. */
+export function isAncestralReadable(
+  neighborSpheres: readonly string[],
+  fullyUnlocked: ReadonlySet<string>
+): boolean {
+  return neighborSpheres.length > 0 && neighborSpheres.every((sphere) => fullyUnlocked.has(sphere));
+}
+
 export type EntitlementRecord = {
   sphere: string;
   source: string;
