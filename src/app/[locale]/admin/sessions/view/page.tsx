@@ -41,6 +41,8 @@ export default async function AdminSessionViewPage({
       inner: tPoints("inner", { arcana }),
       triangleLeft: tPoints("triangleLeft"),
       triangleRight: tPoints("triangleRight"),
+      mainTalent: tPoints("mainTalent"),
+      talent: tPoints("talent"),
       soul: tPoints("soul")
     }
   });

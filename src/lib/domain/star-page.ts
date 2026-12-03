@@ -9,6 +9,7 @@ import {
   calculateStarFromIso,
   parseProfileFormat,
   SPHERE_IDS,
+  sharesApexReadings,
   sphereSlotKind,
   type AncestralBridgeId,
   type ProfileFormat,
@@ -335,10 +336,34 @@ export async function loadSphereArcs(
     birthMonth: string;
     triangleLeft: string;
     triangleRight: string;
+    mainTalent?: string;
+    talent?: string;
   },
   fullyUnlocked: ReadonlySet<string>
 ): Promise<ArcReading[]> {
   const t = star.spheres[sphere];
+  if (sharesApexReadings(sphere)) {
+    // Talent triangle: the apex is the main talent, the other five points are talents.
+    // The base corners are ancestral programs too, but that reading lives in its own section.
+    const talentPoints = ["apex", "leftBase", "rightBase", "innerLeft", "innerRight", "innerBottom"] as const;
+    const out: ArcReading[] = [];
+    for (const point of talentPoints) {
+      const role = point === "apex" ? (labels.mainTalent ?? labels.apex) : (labels.talent ?? labels.inner);
+      const value = t[point].value;
+      const locked = !isPointReadable(sphere, point, fullyUnlocked);
+      const content = locked ? null : await getInterpretation({ sphere, point, value, locale });
+      out.push({
+        id: `arc-${sphere}-${point}`,
+        point,
+        value,
+        role,
+        roleUp: locale === "ar" ? role : role.toUpperCase(),
+        content,
+        locked
+      });
+    }
+    return out;
+  }
   const apexRole = sphereSlotKind(sphere, "apex") === "birth_month" ? labels.birthMonth : labels.apex;
   const items: { point: string; value: number; role: string; kind: string }[] = [
     { point: "apex", value: t.apex.value, role: apexRole, kind: sphereSlotKind(sphere, "apex") }

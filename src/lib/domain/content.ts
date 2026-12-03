@@ -193,7 +193,12 @@ export async function getChildTalentInterpretation(params: {
   const canonical = await findInterpretation(CHILD_MATRIX_SPHERE, params.point, params.value, params.locale);
   if (isUsableReading(canonical) && canonical) return parseInterpretationRow(canonical);
 
-  const adult = await findInterpretation("personality", params.point, params.value, params.locale);
+  const adult = await findInterpretation(
+    "personality",
+    readingPointFor("personality", params.point),
+    params.value,
+    params.locale
+  );
   if (isUsableReading(adult) && adult) return parseInterpretationRow(adult);
 
   const demo = buildDemoInterpretation({

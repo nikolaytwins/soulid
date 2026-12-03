@@ -79,7 +79,9 @@ export default async function StarPage({
     birthMonth: t("birthMonth"),
     inner: t("inner", { arcana }),
     triangleLeft: t("triangleLeft"),
-    triangleRight: t("triangleRight")
+    triangleRight: t("triangleRight"),
+    mainTalent: t("mainTalent"),
+    talent: t("talent")
   };
   const unlockedSet = new Set(model.unlocked);
   const readings = {} as Record<SphereId, ArcReading[]>;

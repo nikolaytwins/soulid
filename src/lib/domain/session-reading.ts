@@ -66,6 +66,8 @@ export async function loadSessionReading(params: {
     birthMonth: string;
     triangleLeft: string;
     triangleRight: string;
+    mainTalent?: string;
+    talent?: string;
     soul: string;
   };
 }): Promise<SessionReadingModel | null> {

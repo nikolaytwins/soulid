@@ -5,7 +5,14 @@ import { createPortal } from "react-dom";
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/routing";
 import type { SphereId } from "@/lib/engine";
-import { BRIDGE_KIND, isAncestralBridgeId, isFatalBridgeId, sphereSlotKind, ZONE_TO_SPHERE } from "@/lib/engine";
+import {
+  BRIDGE_KIND,
+  isAncestralBridgeId,
+  isFatalBridgeId,
+  sharesApexReadings,
+  sphereSlotKind,
+  ZONE_TO_SPHERE
+} from "@/lib/engine";
 import { V2StarSvg, type HoverTip } from "./StarSvg";
 import { V2LockIcon, V2MiniStar, V2TriangleSvg } from "./TriangleSvg";
 import { SphereArt } from "./SphereArt";
@@ -262,15 +269,16 @@ export function V3StarExperience({
   }
 
   function onTrianglePoint(j: number) {
-    if (active === "spirituality") {
-      const tri = model.star.spheres.spirituality;
+    // Spirituality and the talent sphere read their base corners in place, not as ancestral programs.
+    if (active === "spirituality" || sharesApexReadings(active)) {
+      const tri = model.star.spheres[active as SphereId];
       const bridge = BRIDGES[j];
       if (tri.leftBase.id === bridge) {
-        scrollTo("arc-spirituality-leftBase");
+        scrollTo(`arc-${active}-leftBase`);
         return;
       }
       if (tri.rightBase.id === bridge) {
-        scrollTo("arc-spirituality-rightBase");
+        scrollTo(`arc-${active}-rightBase`);
         return;
       }
     }
@@ -957,7 +965,11 @@ export function V3StarExperience({
                               if (j >= 0) onPoint(j);
                               return;
                             }
-                            if (viewingSphere && (ar.point === "leftBase" || ar.point === "rightBase")) {
+                            if (
+                              viewingSphere &&
+                              !sharesApexReadings(active) &&
+                              (ar.point === "leftBase" || ar.point === "rightBase")
+                            ) {
                               const bridge = model.star.spheres[active][ar.point].id;
                               const j = (BRIDGES as readonly string[]).indexOf(bridge);
                               if (j >= 0) onPoint(j);

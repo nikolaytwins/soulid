@@ -180,18 +180,20 @@ export const SPIRIT_LOWER_POINTS = [
 ] as const satisfies readonly SpherePointId[];
 
 /**
- * In every sphere except spirituality the three inner points read the same 22 texts
- * as the apex ("Талант"): only the arcana value differs. Spirituality keeps its own lower texts.
+ * Personality is the talent triangle: the apex is the main talent, the other five points
+ * (both base corners and the three inner points) are talents too, and all six read the
+ * same 22 apex texts — only the arcana value differs. The base corners keep their own
+ * ancestral-program readings in the ancestral section.
  */
+export const TALENT_SPHERE = "personality" as const satisfies SphereId;
+
 export function sharesApexReadings(sphere: string): boolean {
-  return (SPHERE_IDS as readonly string[]).includes(sphere) && sphere !== "spirituality";
+  return sphere === TALENT_SPHERE;
 }
 
 /** The stored point whose texts a sphere point reads. */
 export function readingPointFor(sphere: string, point: string): string {
-  if (sharesApexReadings(sphere) && (point === "innerLeft" || point === "innerRight" || point === "innerBottom")) {
-    return "apex";
-  }
+  if (sharesApexReadings(sphere) && (SPHERE_POINT_IDS as readonly string[]).includes(point)) return "apex";
   return point;
 }
 
