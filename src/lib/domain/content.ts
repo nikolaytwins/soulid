@@ -12,6 +12,7 @@ import {
   SPHERE_IDS,
   ancestralLegacySlots,
   fatalLegacySlots,
+  readingPointFor,
   type AncestralBridgeId,
   type SphereId
 } from "@/lib/engine";
@@ -27,9 +28,10 @@ export async function getInterpretation(params: {
   value: number;
   locale: string;
 }): Promise<ContentBlock | null> {
-  const canonical = await findInterpretation(params.sphere, params.point, params.value, params.locale);
+  const point = readingPointFor(params.sphere, params.point);
+  const canonical = await findInterpretation(params.sphere, point, params.value, params.locale);
   if (isUsableReading(canonical) && canonical) return parseInterpretationRow(canonical);
-  const demo = buildDemoInterpretation(params);
+  const demo = buildDemoInterpretation({ ...params, point });
   return parseInterpretationRow({ ...demo, isDemo: true });
 }
 

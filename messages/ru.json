@@ -533,7 +533,7 @@
     "contentSavedAuto": "Автоперевод: {locales}.",
     "contentSavedKept": "Не трогали (ручная правка): {locales}.",
     "contentSavedFail": "Не удалось перевести: {locales}.",
-    "contentPointApex": "Вершина — основной {arcana}",
+    "contentPointApex": "Талант",
     "contentPointLeft": "Роковая ошибка",
     "contentPointRight": "Родовая программа",
     "contentPointInnerL": "Внутри слева",

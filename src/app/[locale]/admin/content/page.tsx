@@ -15,6 +15,7 @@ import {
   SPHERE_IDS,
   SPIRIT_LOWER_POINTS,
   isAncestralBridgeId,
+  sharesApexReadings,
   sphereContentPoints,
   type AncestralBridgeId
 } from "@/lib/engine";
@@ -59,6 +60,8 @@ function allPointsFor(sphere: (typeof CONTENT_SPHERES)[number]): readonly string
   if (sphere === ANCESTRAL_CONTENT_SPHERE) return ANCESTRAL_BRIDGE_IDS;
   if (sphere === FATAL_CONTENT_SPHERE) return [FATAL_BRIDGE_ID];
   if (sphere === CHILD_MATRIX_SPHERE) return [...CHILD_TALENT_POINTS, CHILD_UPBRINGING_POINT];
+  // Inner points read the apex texts, so only the apex ("Талант") is edited here.
+  if (sharesApexReadings(sphere)) return ["apex"];
   return sphereContentPoints(sphere);
 }
 
@@ -313,7 +316,7 @@ export default async function AdminContent({
         </div>
       ) : null}
 
-      {points.length > 1 ? (
+      {points.length > 1 || sharesApexReadings(sphere) ? (
         <div className="flex flex-wrap gap-2">
           {points.map((id) => (
             <Link

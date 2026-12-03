@@ -179,6 +179,22 @@ export const SPIRIT_LOWER_POINTS = [
   "innerBottom"
 ] as const satisfies readonly SpherePointId[];
 
+/**
+ * In every sphere except spirituality the three inner points read the same 22 texts
+ * as the apex ("Талант"): only the arcana value differs. Spirituality keeps its own lower texts.
+ */
+export function sharesApexReadings(sphere: string): boolean {
+  return (SPHERE_IDS as readonly string[]).includes(sphere) && sphere !== "spirituality";
+}
+
+/** The stored point whose texts a sphere point reads. */
+export function readingPointFor(sphere: string, point: string): string {
+  if (sharesApexReadings(sphere) && (point === "innerLeft" || point === "innerRight" || point === "innerBottom")) {
+    return "apex";
+  }
+  return point;
+}
+
 /** Sphere decode / admin slots: skip ancestral/fatal bases — those have their own sections. */
 export function sphereContentPoints(sphere: SphereId): SpherePointId[] {
   if (sphere === "spirituality") return [...SPHERE_POINT_IDS];
