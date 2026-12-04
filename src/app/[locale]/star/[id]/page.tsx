@@ -81,6 +81,7 @@ export default async function StarPage({
     triangleLeft: t("triangleLeft"),
     triangleRight: t("triangleRight"),
     mainTalent: t("mainTalent"),
+    moneyPotential: t("moneyPotential"),
     talent: t("talent")
   };
   const unlockedSet = new Set(model.unlocked);

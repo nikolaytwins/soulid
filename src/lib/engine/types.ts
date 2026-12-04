@@ -187,8 +187,14 @@ export const SPIRIT_LOWER_POINTS = [
  */
 export const TALENT_SPHERE = "personality" as const satisfies SphereId;
 
+/**
+ * Spheres whose six points all read the apex texts: personality (talents) and
+ * money (money potential). Their base corners keep ancestral readings in that section.
+ */
+export const SHARED_APEX_SPHERES = [TALENT_SPHERE, "money"] as const satisfies readonly SphereId[];
+
 export function sharesApexReadings(sphere: string): boolean {
-  return sphere === TALENT_SPHERE;
+  return (SHARED_APEX_SPHERES as readonly string[]).includes(sphere);
 }
 
 /** The stored point whose texts a sphere point reads. */

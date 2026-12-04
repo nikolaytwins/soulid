@@ -102,11 +102,13 @@ describe("calculateStar — book example 05.03.1992", () => {
     expect(star.bridges.p45.spheres).toEqual(["relationships", "health"]);
   });
 
-  it("reads all six talent points of personality from the apex texts, other spheres keep their own", () => {
-    for (const point of ["apex", "leftBase", "rightBase", "innerLeft", "innerRight", "innerBottom"]) {
-      expect(readingPointFor("personality", point)).toBe("apex");
+  it("reads all six points of personality and money from the apex texts, other spheres keep their own", () => {
+    for (const sphere of ["personality", "money"]) {
+      for (const point of ["apex", "leftBase", "rightBase", "innerLeft", "innerRight", "innerBottom"]) {
+        expect(readingPointFor(sphere, point)).toBe("apex");
+      }
     }
-    for (const sphere of ["spirituality", "money", "relationships", "health"]) {
+    for (const sphere of ["spirituality", "relationships", "health"]) {
       expect(readingPointFor(sphere, "innerLeft")).toBe("innerLeft");
       expect(readingPointFor(sphere, "leftBase")).toBe("leftBase");
     }

@@ -60,7 +60,7 @@ function allPointsFor(sphere: (typeof CONTENT_SPHERES)[number]): readonly string
   if (sphere === ANCESTRAL_CONTENT_SPHERE) return ANCESTRAL_BRIDGE_IDS;
   if (sphere === FATAL_CONTENT_SPHERE) return [FATAL_BRIDGE_ID];
   if (sphere === CHILD_MATRIX_SPHERE) return [...CHILD_TALENT_POINTS, CHILD_UPBRINGING_POINT];
-  // Every talent point reads the apex texts, so one set ("Главный талант и Талант") is edited here.
+  // Every point of these spheres reads the apex texts, so one set is edited here.
   if (sharesApexReadings(sphere)) return ["apex"];
   return sphereContentPoints(sphere);
 }
@@ -192,7 +192,7 @@ export default async function AdminContent({
         : sphere === FATAL_CONTENT_SPHERE || point === FATAL_BRIDGE_ID
           ? t("fatalErrorName")
           : sharesApexReadings(sphere) && point === "apex"
-            ? t("contentPointTalent")
+            ? t(sphere === "money" ? "contentPointMoney" : "contentPointTalent")
             : sphere === "spirituality" && point === "apex"
             ? demoPointLabel(sphere, point, uiLocale)
             : sphere === "spirituality" && point === "leftBase"
@@ -207,7 +207,7 @@ export default async function AdminContent({
     if (id === CHILD_UPBRINGING_POINT) return t("contentUpbringing");
     if (isAncestralBridgeId(id)) return ancestralPointLabel(id);
     if (id === FATAL_BRIDGE_ID) return t("fatalErrorName");
-    if (sharesApexReadings(sphere) && id === "apex") return t("contentPointTalent");
+    if (sharesApexReadings(sphere) && id === "apex") return t(sphere === "money" ? "contentPointMoney" : "contentPointTalent");
     if (sphere === "spirituality" && id === "apex") return demoPointLabel(sphere, id, uiLocale);
     if (sphere === "spirituality" && id === "leftBase") return t("contentPointTriLeft");
     if (sphere === "spirituality" && id === "rightBase") return t("contentPointTriRight");
@@ -253,7 +253,7 @@ export default async function AdminContent({
           <p className="mt-2 max-w-2xl text-sm text-muted">{t("contentLeadAncestral")}</p>
         ) : null}
         {sharesApexReadings(sphere) ? (
-          <p className="mt-2 max-w-2xl text-sm text-muted">{t("contentLeadTalent")}</p>
+          <p className="mt-2 max-w-2xl text-sm text-muted">{t(sphere === "money" ? "contentLeadMoney" : "contentLeadTalent")}</p>
         ) : null}
         {sphere === "spirituality" ? (
           <p className="mt-2 max-w-2xl text-sm text-muted">{t("contentLeadSpirit")}</p>

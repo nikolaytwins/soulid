@@ -42,6 +42,7 @@ export default async function AdminSessionViewPage({
       triangleLeft: tPoints("triangleLeft"),
       triangleRight: tPoints("triangleRight"),
       mainTalent: tPoints("mainTalent"),
+      moneyPotential: tPoints("moneyPotential"),
       talent: tPoints("talent"),
       soul: tPoints("soul")
     }

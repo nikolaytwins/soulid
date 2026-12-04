@@ -337,18 +337,25 @@ export async function loadSphereArcs(
     triangleLeft: string;
     triangleRight: string;
     mainTalent?: string;
+    moneyPotential?: string;
     talent?: string;
   },
   fullyUnlocked: ReadonlySet<string>
 ): Promise<ArcReading[]> {
   const t = star.spheres[sphere];
   if (sharesApexReadings(sphere)) {
-    // Talent triangle: the apex is the main talent, the other five points are talents.
+    // Personality: the apex is the main talent, the other five points are talents.
+    // Money: all six points are the money potential.
     // The base corners are ancestral programs too, but that reading lives in its own section.
-    const talentPoints = ["apex", "leftBase", "rightBase", "innerLeft", "innerRight", "innerBottom"] as const;
+    const sharedPoints = ["apex", "leftBase", "rightBase", "innerLeft", "innerRight", "innerBottom"] as const;
     const out: ArcReading[] = [];
-    for (const point of talentPoints) {
-      const role = point === "apex" ? (labels.mainTalent ?? labels.apex) : (labels.talent ?? labels.inner);
+    for (const point of sharedPoints) {
+      const role =
+        sphere === "money"
+          ? (labels.moneyPotential ?? labels.apex)
+          : point === "apex"
+            ? (labels.mainTalent ?? labels.apex)
+            : (labels.talent ?? labels.inner);
       const value = t[point].value;
       const locked = !isPointReadable(sphere, point, fullyUnlocked);
       const content = locked ? null : await getInterpretation({ sphere, point, value, locale });

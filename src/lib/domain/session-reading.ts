@@ -67,6 +67,7 @@ export async function loadSessionReading(params: {
     triangleLeft: string;
     triangleRight: string;
     mainTalent?: string;
+    moneyPotential?: string;
     talent?: string;
     soul: string;
   };
