@@ -603,7 +603,7 @@ export function V3StarExperience({
               </span>
             ) : null}
             {introParas.map((p) => (
-              <span key={p.slice(0, 40)} className="text-[13px] leading-snug" style={{ color: "#3A3532" }}>
+              <span key={p.slice(0, 40)} className="whitespace-pre-line text-[13px] leading-snug" style={{ color: "#3A3532" }}>
                 {p}
               </span>
             ))}
@@ -917,7 +917,7 @@ export function V3StarExperience({
                       </span>
                     ) : null}
                     {sectionIntroParas.map((p) => (
-                      <span key={p.slice(0, 40)} className="text-[15px] leading-[1.7] text-pretty" style={{ color: "#3A3532" }}>
+                      <span key={p.slice(0, 40)} className="whitespace-pre-line text-[15px] leading-[1.7] text-pretty" style={{ color: "#3A3532" }}>
                         {p}
                       </span>
                     ))}
@@ -1376,7 +1376,7 @@ export function V3StarExperience({
                       <span className="font-[Forum,serif] text-2xl font-medium">{pattern.title}</span>
                       {pattern.content?.type === "plain"
                         ? pattern.content.paragraphs.map((pp) => (
-                            <p key={pp.slice(0, 24)} className="text-[17px] leading-[1.75] text-[#5B5566]">
+                            <p key={pp.slice(0, 24)} className="whitespace-pre-line text-[17px] leading-[1.75] text-[#5B5566]">
                               {pp}
                             </p>
                           ))
@@ -1801,9 +1801,9 @@ function PointPanel({
       <div className="text-[17px] font-bold leading-snug">{t("points.leadIn", { name: model.spheres[ctx].name })}</div>
       {content?.type === "plain" ? (
         <>
-          {content.lead ? <div className="text-pretty text-base leading-[1.75] text-[#5B5566]">{content.lead}</div> : null}
+          {content.lead ? <div className="whitespace-pre-line text-pretty text-base leading-[1.75] text-[#5B5566]">{content.lead}</div> : null}
           {content.paragraphs.map((p) => (
-            <div key={p.slice(0, 16)} className="text-pretty text-base leading-[1.75] text-[#5B5566]">
+            <div key={p.slice(0, 16)} className="whitespace-pre-line text-pretty text-base leading-[1.75] text-[#5B5566]">
               {p}
             </div>
           ))}
@@ -1860,7 +1860,7 @@ function AncestralPanel({
             </span>
           ) : null}
           {introParas.map((p) => (
-            <span key={p.slice(0, 40)} className="text-pretty text-base leading-[1.75] text-[#5B5566]">
+            <span key={p.slice(0, 40)} className="whitespace-pre-line text-pretty text-base leading-[1.75] text-[#5B5566]">
               {p}
             </span>
           ))}
@@ -1873,9 +1873,9 @@ function AncestralPanel({
       ) : null}
       {content?.type === "plain" ? (
         <>
-          {content.lead ? <div className="text-pretty text-base leading-[1.75] text-[#5B5566]">{content.lead}</div> : null}
+          {content.lead ? <div className="whitespace-pre-line text-pretty text-base leading-[1.75] text-[#5B5566]">{content.lead}</div> : null}
           {content.paragraphs.map((p) => (
-            <div key={p.slice(0, 16)} className="text-pretty text-base leading-[1.75] text-[#5B5566]">
+            <div key={p.slice(0, 16)} className="whitespace-pre-line text-pretty text-base leading-[1.75] text-[#5B5566]">
               {p}
             </div>
           ))}
@@ -1928,7 +1928,7 @@ function FatalPanel({
             </span>
           ) : null}
           {introParas.map((p) => (
-            <span key={p.slice(0, 40)} className="text-pretty text-base leading-[1.75] text-[#5B5566]">
+            <span key={p.slice(0, 40)} className="whitespace-pre-line text-pretty text-base leading-[1.75] text-[#5B5566]">
               {p}
             </span>
           ))}
@@ -1937,9 +1937,9 @@ function FatalPanel({
       <div className="text-[17px] font-bold leading-snug">{t("points.leadInFatal")}</div>
       {content?.type === "plain" ? (
         <>
-          {content.lead ? <div className="text-pretty text-base leading-[1.75] text-[#5B5566]">{content.lead}</div> : null}
+          {content.lead ? <div className="whitespace-pre-line text-pretty text-base leading-[1.75] text-[#5B5566]">{content.lead}</div> : null}
           {content.paragraphs.map((p) => (
-            <div key={p.slice(0, 16)} className="text-pretty text-base leading-[1.75] text-[#5B5566]">
+            <div key={p.slice(0, 16)} className="whitespace-pre-line text-pretty text-base leading-[1.75] text-[#5B5566]">
               {p}
             </div>
           ))}

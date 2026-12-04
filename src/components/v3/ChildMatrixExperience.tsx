@@ -202,7 +202,7 @@ export function V3ChildMatrixExperience({
             {upbringingText.length > 0 ? (
               <div className="relative flex max-w-[720px] flex-col gap-3.5">
                 {upbringingText.map((pp, i) => (
-                  <div key={`${i}-${pp.slice(0, 24)}`} className="text-[17px] leading-[1.8] text-pretty" style={{ color: "#2E2A28" }}>
+                  <div key={`${i}-${pp.slice(0, 24)}`} className="whitespace-pre-line text-[17px] leading-[1.8] text-pretty" style={{ color: "#2E2A28" }}>
                     {pp}
                   </div>
                 ))}

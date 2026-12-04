@@ -81,7 +81,7 @@ function ArcBlock({
                   {sb.label}
                 </span>
               </div>
-              <div className="text-base leading-[1.7] text-pretty" style={{ color: "#2E2A28" }}>
+              <div className="whitespace-pre-line text-base leading-[1.7] text-pretty" style={{ color: "#2E2A28" }}>
                 {sb.text}
               </div>
             </div>
@@ -90,12 +90,12 @@ function ArcBlock({
       ) : (
         <div className="relative flex max-w-[720px] flex-col gap-3.5">
           {ar.content?.type === "plain" && ar.content.lead ? (
-            <div className="text-[17px] leading-[1.8] text-pretty" style={{ color: "#2E2A28" }}>
+            <div className="whitespace-pre-line text-[17px] leading-[1.8] text-pretty" style={{ color: "#2E2A28" }}>
               {ar.content.lead}
             </div>
           ) : null}
           {(ar.content?.type === "plain" ? ar.content.paragraphs : []).map((pp) => (
-            <div key={pp.slice(0, 32)} className="text-[17px] leading-[1.8] text-pretty" style={{ color: "#2E2A28" }}>
+            <div key={pp.slice(0, 32)} className="whitespace-pre-line text-[17px] leading-[1.8] text-pretty" style={{ color: "#2E2A28" }}>
               {pp}
             </div>
           ))}
