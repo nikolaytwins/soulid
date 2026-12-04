@@ -43,12 +43,6 @@ export type EditableInterpretation = {
   blocks: EditableBlock[];
 };
 
-const DEFAULT_STRUCTURED: EditableBlock[] = [
-  { mark: "✦", label: "Талант", text: "" },
-  { mark: "+", label: "Проявление в плюсе", text: "" },
-  { mark: "−", label: "Проявление в минусе", text: "" },
-  { mark: "→", label: "Рекомендации", text: "" }
-];
 
 export function parseEditableBody(contentType: string, body: string): EditableInterpretation {
   try {
@@ -58,13 +52,9 @@ export function parseEditableBody(contentType: string, body: string): EditableIn
       blocks?: EditableBlock[];
     };
     if (contentType === "structured") {
+      // Every reading is edited as one text now (like personality); old blocks fold into it.
       const incoming = Array.isArray(parsed.blocks) ? parsed.blocks : [];
-      const blocks = DEFAULT_STRUCTURED.map((fallback, i) => ({
-        mark: incoming[i]?.mark || fallback.mark,
-        label: incoming[i]?.label || fallback.label,
-        text: incoming[i]?.text ?? ""
-      }));
-      return { lead: "", text: "", blocks };
+      return { lead: "", text: blocksToParagraphs(incoming).join("\n\n"), blocks: [] };
     }
     const paragraphs = parsed.paragraphs?.length ? parsed.paragraphs : [typeof body === "string" ? body : ""];
     const bodyText = paragraphs.join("\n\n");
@@ -73,8 +63,20 @@ export function parseEditableBody(contentType: string, body: string): EditableIn
     const text = lead ? (bodyText ? `${lead}\n\n${bodyText}` : lead) : bodyText;
     return { lead: "", text, blocks: [] };
   } catch {
-    return { lead: "", text: body, blocks: contentType === "structured" ? DEFAULT_STRUCTURED : [] };
+    return { lead: "", text: body, blocks: [] };
   }
+}
+
+/** Old four-block readings ("Талант", "Проявление в плюсе"…) as plain paragraphs: heading line, then its text. */
+export function blocksToParagraphs(blocks: readonly { label?: string; text?: string }[]): string[] {
+  return blocks
+    .map((b) => {
+      const label = (b.label ?? "").trim();
+      const text = (b.text ?? "").trim();
+      if (!text) return "";
+      return label ? `${label}\n${text}` : text;
+    })
+    .filter(Boolean);
 }
 
 export function serializePlainBody(text: string): string {
@@ -128,7 +130,8 @@ function parseInterpretationRow(source: {
       blocks?: { mark: string; label: string; text: string }[];
     };
     if (source.contentType === "structured" && parsed.blocks) {
-      return { type: "structured", title: source.title, blocks: parsed.blocks, isDemo: source.isDemo };
+      // Same shape as personality on the site: title, then plain paragraphs.
+      return { type: "plain", title: source.title, paragraphs: blocksToParagraphs(parsed.blocks), isDemo: source.isDemo };
     }
     return {
       type: "plain",

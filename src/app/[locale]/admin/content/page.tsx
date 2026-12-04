@@ -232,7 +232,7 @@ export default async function AdminContent({
       <InterpretationForm
         id={introRow.id}
         arcanaValue={introRow.arcanaValue}
-        contentType={introRow.contentType}
+        contentType="plain"
         initialOrigin={introRow.origin}
         title={introRow.title}
         edit={parseEditableBody(introRow.contentType, introRow.body)}
@@ -396,7 +396,7 @@ export default async function AdminContent({
             key={r.id}
             id={r.id}
             arcanaValue={r.arcanaValue}
-            contentType={r.contentType}
+            contentType="plain"
             initialOrigin={r.origin}
             title={r.title}
             edit={parseEditableBody(r.contentType, r.body)}
