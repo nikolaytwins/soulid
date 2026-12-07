@@ -22,7 +22,6 @@ import { V3Logo } from "./Logo";
 import { V3UserCluster } from "./UserCluster";
 import { CornerFrame } from "./CornerFrame";
 import { DecodeArcCard } from "./DecodeArcCard";
-import { sphereInnerDots, starGeometry, type Pt } from "@/components/star/geometry";
 import { contentParagraphs, readingText, type ContentBlock } from "@/lib/domain/content";
 import type { ArcReading, StarPageModel } from "@/lib/domain/star-page";
 import type { PatternReading } from "@/lib/domain/patterns";
@@ -129,10 +128,7 @@ export function V3StarExperience({
   const [pinnedTip, setPinnedTip] = useState<HoverTip | null>(null);
   const [introOverrides, setIntroOverrides] = useState<Record<string, { title: string; paragraphs: string[] }>>({});
   const [nameOverrides, setNameOverrides] = useState<Record<string, string>>({});
-  const starBoxRef = useRef<HTMLDivElement>(null);
-  const overPopupRef = useRef(false);
   const hoverClearRef = useRef<number | null>(null);
-  const hoverGenRef = useRef(0);
 
   useEffect(() => {
     const mq = window.matchMedia("(hover: hover) and (pointer: fine)");
@@ -545,17 +541,29 @@ export function V3StarExperience({
     return ancestralIntros[bridge] ?? null;
   }
 
+  function clearHoverSoon() {
+    if (hoverClearRef.current) window.clearTimeout(hoverClearRef.current);
+    hoverClearRef.current = window.setTimeout(() => {
+      hoverClearRef.current = null;
+      if (!pinnedTip) setHoverTip(null);
+    }, 160);
+  }
+
+  function keepHover() {
+    if (hoverClearRef.current) {
+      window.clearTimeout(hoverClearRef.current);
+      hoverClearRef.current = null;
+    }
+  }
+
   function numberTip(): React.ReactNode {
     const tip = pinnedTip ?? hoverTip;
-    if (!tip) return null;
-    if (panel && !isAdmin) return null;
-    const { O, I } = starGeometry();
-    let at: Pt = [0, 0];
+    const hideVisitor = Boolean(panel && !isAdmin);
+    const idle = !tip || hideVisitor;
     let eyebrow = "";
     let value = "";
     let hint = "";
-    if (tip.kind === "bridge") {
-      at = I[tip.j];
+    if (tip?.kind === "bridge") {
       const ks = ptSpheres(tip.j);
       const open = ks.some((s) => unlocked.has(s));
       const bridge = BRIDGES[tip.j];
@@ -581,49 +589,44 @@ export function V3StarExperience({
           : open && ctx
             ? t("points.clickRead", { name: model.spheres[ctx].name })
             : t("points.opensWith", { name: model.spheres[ks[0]].name });
-    } else if (tip.kind === "apex") {
+    } else if (tip?.kind === "apex") {
       const sphere = ZONE_TO_SPHERE[tip.zone];
       const copy = model.spheres[sphere];
-      at = O[tip.zone];
       const n = model.star.core[sphere].value;
       eyebrow = displayName(sphere, copy.name);
       value = t("points.arcana", { arcana, value: n });
       hint = copy.purpose.trim() || t("points.clickRead", { name: copy.name });
-    } else if (tip.kind === "inner") {
+    } else if (tip?.kind === "inner") {
       const sphere = ZONE_TO_SPHERE[tip.zone];
       const open = unlocked.has(sphere);
-      at = sphereInnerDots(tip.zone)[tip.slot];
       const n = model.star.spheres[sphere][INNER_SLOTS[tip.slot]].value;
       eyebrow = displayName(sphere, model.spheres[sphere].name);
       value = open ? t("points.arcana", { arcana, value: n }) : t("points.hidden");
       hint = open
         ? t("points.clickRead", { name: model.spheres[sphere].name })
         : t("points.opensWith", { name: model.spheres[sphere].name });
-    } else {
-      at = [0, 0];
+    } else if (tip?.kind === "mission") {
       eyebrow = displayName("soulMission", t("points.soul"));
       value = missionOpen ? t("points.arcana", { arcana, value: model.star.core.soulMission.value }) : t("points.hidden");
       hint = missionOpen ? t("points.clickRead", { name: t("points.soul") }) : t("offer.missionLocked");
     }
-    const intro = introForTip(tip);
-    const geometry =
-      tip.kind === "apex" || tip.kind === "inner"
+    const intro = tip ? introForTip(tip) : null;
+    const geometry = !tip
+      ? ""
+      : tip.kind === "apex" || tip.kind === "inner"
         ? model.spheres[ZONE_TO_SPHERE[tip.zone]].part
         : tip.kind === "mission"
           ? t("starPage.soulMissionPart")
-          : tip.kind === "bridge"
-            ? BRIDGE_KIND[BRIDGES[tip.j]] === "fatal_error"
-              ? t("starPage.fatalErrorPart")
-              : t("starPage.ancestralProgramsPart")
-            : "";
+          : BRIDGE_KIND[BRIDGES[tip.j]] === "fatal_error"
+            ? t("starPage.fatalErrorPart")
+            : t("starPage.ancestralProgramsPart");
     const introTitle = titleIfNotGeometry(intro?.title ?? "", geometry);
     const introParas = intro ? introParagraphs(intro) : [];
-    const slot = hoverSlotForTip(tip);
+    const slot = tip ? hoverSlotForTip(tip) : { sphere: "", point: "" };
     const hasCustom = Boolean(introOverrides[`${slot.sphere}:${slot.point}`]) || Boolean(introTitle || introParas.length);
     return (
       <StarHoverPopup
-        starBox={starBoxRef.current}
-        at={at}
+        idle={idle}
         eyebrow={eyebrow}
         value={value}
         hint={hint}
@@ -635,22 +638,7 @@ export function V3StarExperience({
         slot={slot}
         pinned={Boolean(pinnedTip)}
         startInEdit={isAdmin && Boolean(pinnedTip)}
-        onPopupEnter={() => {
-          overPopupRef.current = true;
-          if (hoverClearRef.current) {
-            window.clearTimeout(hoverClearRef.current);
-            hoverClearRef.current = null;
-          }
-        }}
-        onPopupLeave={() => {
-          overPopupRef.current = false;
-          if (pinnedTip) return;
-          hoverClearRef.current = window.setTimeout(() => {
-            if (!overPopupRef.current && !pinnedTip) setHoverTip(null);
-          }, 280);
-        }}
         onUnpin={() => {
-          overPopupRef.current = false;
           setPinnedTip(null);
           setHoverTip(null);
         }}
@@ -837,53 +825,50 @@ export function V3StarExperience({
   }
 
   const starBlock = (
-    <div ref={starBoxRef} className="star-ltr relative w-full max-w-[720px]" dir="ltr">
-      <V2StarSvg
-        star={model.star}
-        mobile
-        lockStyle="blur"
-        activeSphere={viewingSphere ? active : null}
-        missionActive={viewingMission}
-        unlocked={model.unlocked}
-        nextSphere={model.nextSphere}
-        hoverPt={hoverPt}
-        hoverZone={hoverZone}
-        hoverTip={hoverTip}
-        selectedPt={panel?.type === "point" || panel?.type === "ancestral" || panel?.type === "fatal" ? panel.j : null}
-        labels={labels}
-        missionLabel={missionLabel}
-        onSphere={onSphere}
-        onPoint={onPoint}
-        onMission={onMission}
-        onHoverPt={(i) => {
-          if (hoverOk) setHoverPt(i);
-        }}
-        onHoverZone={(i) => {
-          if (hoverOk) setHoverZone(i);
-        }}
-        onHoverTip={(tip) => {
-          if (hoverClearRef.current) {
-            window.clearTimeout(hoverClearRef.current);
-            hoverClearRef.current = null;
-          }
-          if (pinnedTip) return;
-          if (tip) {
-            hoverGenRef.current += 1;
+    <div
+      className="flex w-full flex-col items-center gap-5 xl:flex-row xl:items-start xl:justify-center"
+      onMouseEnter={keepHover}
+      onMouseLeave={() => {
+        if (pinnedTip) return;
+        clearHoverSoon();
+      }}
+    >
+      <div className="star-ltr relative w-full min-w-0 max-w-[640px] flex-1" dir="ltr">
+        <V2StarSvg
+          star={model.star}
+          mobile
+          lockStyle="blur"
+          activeSphere={viewingSphere ? active : null}
+          missionActive={viewingMission}
+          unlocked={model.unlocked}
+          nextSphere={model.nextSphere}
+          hoverPt={hoverPt}
+          hoverZone={hoverZone}
+          hoverTip={hoverTip}
+          selectedPt={panel?.type === "point" || panel?.type === "ancestral" || panel?.type === "fatal" ? panel.j : null}
+          labels={labels}
+          missionLabel={missionLabel}
+          onSphere={onSphere}
+          onPoint={onPoint}
+          onMission={onMission}
+          onHoverPt={(i) => {
+            if (hoverOk) setHoverPt(i);
+          }}
+          onHoverZone={(i) => {
+            if (hoverOk) setHoverZone(i);
+          }}
+          onHoverTip={(tip) => {
+            keepHover();
+            if (pinnedTip) return;
+            if (tip) setHoverTip(tip);
+          }}
+          onTipClick={(tip) => {
+            if (!isAdmin) return;
+            setPinnedTip(tip);
             setHoverTip(tip);
-            return;
-          }
-          const gen = hoverGenRef.current;
-          hoverClearRef.current = window.setTimeout(() => {
-            if (hoverGenRef.current !== gen) return;
-            if (!overPopupRef.current) setHoverTip(null);
-          }, 360);
-        }}
-        onTipClick={(tip) => {
-          if (!isAdmin) return;
-          setPinnedTip(tip);
-          setHoverTip(tip);
-        }}
-      />
+          }}
+        />
+      </div>
       {numberTip()}
     </div>
   );
@@ -923,9 +908,7 @@ export function V3StarExperience({
                 <LegendDot dashed label={t("v2.nextLegend")} />
               </div>
             </div>
-            <div className="relative flex justify-center">
-              <div className="relative w-full max-w-[740px]">{starBlock}</div>
-            </div>
+            <div className="relative w-full">{starBlock}</div>
           </CornerFrame>
 
           <div className="flex min-w-0 flex-[1_1_380px] flex-col gap-4">
