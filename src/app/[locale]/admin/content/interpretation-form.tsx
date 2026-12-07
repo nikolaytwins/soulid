@@ -21,7 +21,8 @@ export function InterpretationForm({
   sphereName,
   arcanaWord,
   pointLabel,
-  variant = "reading"
+  variant = "reading",
+  fixedTitle
 }: {
   id: string;
   arcanaValue: number;
@@ -32,6 +33,8 @@ export function InterpretationForm({
   arcanaWord: string;
   pointLabel: string;
   variant?: "reading" | "intro";
+  /** Arcana name the site writes itself; when set the title is shown, not edited. */
+  fixedTitle?: string;
 }) {
   const t = useTranslations("admin");
   const [pending, start] = useTransition();
@@ -101,10 +104,17 @@ export function InterpretationForm({
         </div>
       </div>
 
-      <label className="text-xs font-semibold tracking-wide text-faint">
-        {t("contentTitle")}
-        <input name="title" defaultValue={title} className={field} />
-      </label>
+      {fixedTitle !== undefined ? (
+        <>
+          <input type="hidden" name="title" value={fixedTitle} />
+          <div className="font-[Forum,serif] text-xl">{fixedTitle}</div>
+        </>
+      ) : (
+        <label className="text-xs font-semibold tracking-wide text-faint">
+          {t("contentTitle")}
+          <input name="title" defaultValue={title} className={field} />
+        </label>
+      )}
 
       <label className="mt-3 block text-xs font-semibold tracking-wide text-faint">
         {variant === "intro" ? t("contentHoverIntroText") : t("contentText")}

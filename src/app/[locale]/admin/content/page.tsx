@@ -25,6 +25,8 @@ import {
   ensureFatalCatalog,
   ensureHoverIntroCatalog,
   ensureSphereCatalog,
+  arcanaTitle,
+  hasOwnTitle,
   parseEditableBody
 } from "@/lib/domain/content";
 import { demoPointLabel } from "@/lib/domain/demo-content";
@@ -401,6 +403,7 @@ export default async function AdminContent({
             sphereName={sphereName(sphere)}
             arcanaWord={arcana}
             pointLabel={pointLabel}
+            fixedTitle={hasOwnTitle(sphere, point) ? undefined : arcanaTitle(r.arcanaValue, contentLocale)}
           />
         ))}
       </section>

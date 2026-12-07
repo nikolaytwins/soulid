@@ -17,12 +17,13 @@ import {
   type SphereId
 } from "@/lib/engine";
 import { buildDemoInterpretation } from "@/lib/domain/demo-content";
+import { sampleTitle } from "@/lib/domain/sample-readings";
 
 export type ContentBlock =
   | { type: "plain"; title: string; lead?: string; paragraphs: string[]; isDemo: boolean }
   | { type: "structured"; title: string; blocks: { mark: string; label: string; text: string }[]; isDemo: boolean };
 
-export async function getInterpretation(params: {
+async function readInterpretation(params: {
   sphere: string;
   point: string;
   value: number;
@@ -33,6 +34,86 @@ export async function getInterpretation(params: {
   if (isUsableReading(canonical) && canonical) return parseInterpretationRow(canonical);
   const demo = buildDemoInterpretation({ ...params, point });
   return parseInterpretationRow({ ...demo, isDemo: true });
+}
+
+/**
+ * Arcana names are the same everywhere ("1. Маг"), so the site writes them itself.
+ * Only the birth month (spirituality apex) keeps its own written title.
+ */
+export function hasOwnTitle(sphere: string, point: string): boolean {
+  return sphere === "spirituality" && point === "apex";
+}
+
+export function arcanaTitle(value: number, locale: string): string {
+  return sampleTitle(value, locale);
+}
+
+function withArcanaTitle(
+  block: ContentBlock | null,
+  sphere: string,
+  point: string,
+  value: number,
+  locale: string
+): ContentBlock | null {
+  if (!block || hasOwnTitle(sphere, point)) return block;
+  return { ...block, title: arcanaTitle(value, locale) };
+}
+
+export async function getInterpretation(params: {
+  sphere: string;
+  point: string;
+  value: number;
+  locale: string;
+}): Promise<ContentBlock | null> {
+  return withArcanaTitle(await readInterpretation(params), params.sphere, params.point, params.value, params.locale);
+}
+
+export async function getAncestralInterpretation(params: {
+  bridge: AncestralBridgeId;
+  value: number;
+  locale: string;
+}): Promise<ContentBlock | null> {
+  return withArcanaTitle(
+    await readAncestralInterpretation(params),
+    ANCESTRAL_CONTENT_SPHERE,
+    params.bridge,
+    params.value,
+    params.locale
+  );
+}
+
+export async function getFatalInterpretation(params: { value: number; locale: string }): Promise<ContentBlock | null> {
+  return withArcanaTitle(
+    await readFatalInterpretation(params),
+    FATAL_CONTENT_SPHERE,
+    FATAL_BRIDGE_ID,
+    params.value,
+    params.locale
+  );
+}
+
+export async function getChildTalentInterpretation(params: {
+  point: string;
+  value: number;
+  locale: string;
+}): Promise<ContentBlock | null> {
+  return withArcanaTitle(
+    await readChildTalentInterpretation(params),
+    CHILD_MATRIX_SPHERE,
+    params.point,
+    params.value,
+    params.locale
+  );
+}
+
+export async function getUpbringingInterpretation(params: { value: number; locale: string }): Promise<ContentBlock | null> {
+  return withArcanaTitle(
+    await readUpbringingInterpretation(params),
+    CHILD_MATRIX_SPHERE,
+    CHILD_UPBRINGING_POINT,
+    params.value,
+    params.locale
+  );
 }
 
 export type EditableBlock = { mark: string; label: string; text: string };
@@ -152,7 +233,7 @@ function parseInterpretationRow(source: {
   }
 }
 
-export async function getAncestralInterpretation(params: {
+async function readAncestralInterpretation(params: {
   bridge: AncestralBridgeId;
   value: number;
   locale: string;
@@ -174,7 +255,7 @@ export async function getAncestralInterpretation(params: {
   return parseInterpretationRow({ ...demo, isDemo: true });
 }
 
-export async function getFatalInterpretation(params: {
+async function readFatalInterpretation(params: {
   value: number;
   locale: string;
 }): Promise<ContentBlock | null> {
@@ -195,7 +276,7 @@ export async function getFatalInterpretation(params: {
   return parseInterpretationRow({ ...demo, isDemo: true });
 }
 
-export async function getChildTalentInterpretation(params: {
+async function readChildTalentInterpretation(params: {
   point: string;
   value: number;
   locale: string;
@@ -220,7 +301,7 @@ export async function getChildTalentInterpretation(params: {
   return parseInterpretationRow({ ...demo, isDemo: true });
 }
 
-export async function getUpbringingInterpretation(params: {
+async function readUpbringingInterpretation(params: {
   value: number;
   locale: string;
 }): Promise<ContentBlock | null> {
