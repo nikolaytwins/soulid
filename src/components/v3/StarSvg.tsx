@@ -41,6 +41,9 @@ const G = V3_GOLD;
 const R = V3_RED;
 const INK = V3_INK;
 const F = "Forum, serif";
+/** SVG `transparent` fill is not hittable under default pointer-events. */
+const HIT_FILL = "rgba(255,255,255,0.001)";
+const HIT_PE = { cursor: "pointer" as const, pointerEvents: "all" as const };
 
 function sphereLabelLines(name: string): string[] {
   const words = name
@@ -165,14 +168,12 @@ export function V2StarSvg(props: Props) {
       },
       onPointerEnter: () => {
         props.onHoverZone(i);
-        props.onHoverTip({ kind: "apex", zone: i });
       },
       onPointerLeave: (e: StarPointerLeave) => {
         if (pointerStillOnStar(e)) return;
         props.onHoverZone(null);
-        props.onHoverTip(null);
       },
-      style: { cursor: "pointer" as const }
+      style: HIT_PE
     };
 
     const fill =
@@ -216,10 +217,10 @@ export function V2StarSvg(props: Props) {
       const x = p[0] + (dx / L) * off;
       const y = p[1] + (dy / L) * off;
       const v = sm[j];
-      const sz = 7 * fs;
+      const sz = 8.2 * fs;
       const slot = j as 0 | 1 | 2;
       const innerEv = {
-        style: { cursor: "pointer" as const },
+        style: HIT_PE,
         onClick: () => {
           props.onTipClick?.({ kind: "inner", zone: i, slot });
           props.onSphere(sphere);
@@ -233,7 +234,7 @@ export function V2StarSvg(props: Props) {
           props.onHoverTip(null);
         }
       };
-      top.push(h("circle", { key: K(), cx: p[0], cy: p[1], r: 1.5, fill: G, opacity: lo, ...innerEv }));
+      top.push(h("circle", { key: K(), cx: p[0], cy: p[1], r: 2.2, fill: G, opacity: lo, ...innerEv }));
       top.push(
         vis
           ? h(
@@ -253,14 +254,12 @@ export function V2StarSvg(props: Props) {
             )
           : hidden(x, y, v, sz, K())
       );
-      const hitR = Math.max(mobile ? 22 : 20, Math.hypot(x - p[0], y - p[1]) / 2 + (mobile ? 18 : 16));
       innerHits.push(
         h(
           "g",
           { key: K(), ...innerEv },
-          h("circle", { cx: p[0], cy: p[1], r: mobile ? 22 : 20, fill: "transparent" }),
-          h("circle", { cx: x, cy: y, r: mobile ? 26 : 22, fill: "transparent" }),
-          h("circle", { cx: (p[0] + x) / 2, cy: (p[1] + y) / 2, r: hitR, fill: "transparent" })
+          h("circle", { cx: p[0], cy: p[1], r: 11, fill: HIT_FILL, pointerEvents: "all" }),
+          h("circle", { cx: x, cy: y, r: 14, fill: HIT_FILL, pointerEvents: "all" })
         )
       );
     });
@@ -331,7 +330,7 @@ export function V2StarSvg(props: Props) {
     const q = polar(INNER_ANGLES[j], 51);
     const sz = 11 * (mobile ? 1.1 : 1);
     const goldEv = {
-      style: { cursor: "pointer" as const },
+      style: HIT_PE,
       onClick: () => {
         props.onTipClick?.({ kind: "bridge", j });
         props.onPoint(j);
@@ -368,8 +367,8 @@ export function V2StarSvg(props: Props) {
         key: K(),
         cx: p[0],
         cy: p[1],
-        r: mobile ? 18 : 16,
-        fill: "transparent",
+        r: 18,
+        fill: HIT_FILL,
         ...goldEv
       })
     );
@@ -378,8 +377,8 @@ export function V2StarSvg(props: Props) {
         key: K(),
         cx: q[0],
         cy: q[1],
-        r: mobile ? 20 : 18,
-        fill: "transparent",
+        r: 20,
+        fill: HIT_FILL,
         ...goldEv
       })
     );
@@ -388,9 +387,9 @@ export function V2StarSvg(props: Props) {
   goldHits.push(
     h("circle", {
       key: K(),
-      r: 18,
-      fill: "transparent",
-      style: { cursor: "pointer" },
+      r: 20,
+      fill: HIT_FILL,
+      style: HIT_PE,
       onClick: () => {
         props.onTipClick?.({ kind: "mission" });
         props.onMission();
@@ -415,7 +414,7 @@ export function V2StarSvg(props: Props) {
           fontSize: 24,
           fill: R,
           fontFamily: F,
-          style: { cursor: "pointer", pointerEvents: "auto" },
+          style: HIT_PE,
           onClick: () => {
             props.onTipClick?.({ kind: "mission" });
             props.onMission();
@@ -486,7 +485,7 @@ export function V2StarSvg(props: Props) {
         props.onHoverZone(null);
         props.onHoverTip(null);
       },
-      style: { cursor: "pointer" as const }
+      style: HIT_PE
     };
 
     el.push(
@@ -500,8 +499,8 @@ export function V2StarSvg(props: Props) {
       })
     );
     const q = polar(OUTER_ANGLES[i], 118);
-    el.push(h("circle", { key: K(), cx: p[0], cy: p[1], r: 18, fill: "transparent", ...apexEv }));
-    el.push(h("circle", { key: K(), cx: q[0], cy: q[1], r: 22, fill: "transparent", ...apexEv }));
+    el.push(h("circle", { key: K(), cx: p[0], cy: p[1], r: 20, fill: HIT_FILL, ...apexEv }));
+    el.push(h("circle", { key: K(), cx: q[0], cy: q[1], r: 24, fill: HIT_FILL, ...apexEv }));
     const nsz = 20 * (mobile ? 1.08 : 1);
     if (vis) {
       el.push(

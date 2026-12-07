@@ -70,8 +70,9 @@ export function V2TriangleSvg({
       cx: p[0],
       cy: p[1],
       r: 16,
-      fill: "transparent",
-      style: { cursor: "pointer" },
+      fill: "rgba(255,255,255,0.001)",
+      pointerEvents: "all",
+      style: { cursor: "pointer", pointerEvents: "all" },
       onClick: () => onPoint(j)
     })
   ];

@@ -267,6 +267,22 @@ export async function saveHoverIntroAction(form: FormData): Promise<{
   });
   const parsed = parseEditableBody("plain", body);
   const paragraphs = parsed.text.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+  const sphereName = title.trim();
+  if (sphereName) {
+    const product = await prisma.product.findFirst({ where: { sphere, kind: "sphere" } });
+    if (product) {
+      await prisma.productTranslation.upsert({
+        where: { productId_locale: { productId: product.id, locale } },
+        create: { productId: product.id, locale, name: sphereName, description: "" },
+        update: { name: sphereName }
+      });
+    }
+  }
+  for (const loc of ["ru", "en", "ar"] as const) {
+    revalidatePath(`/${loc}`);
+    revalidatePath(`/${loc}/star`, "layout");
+  }
+  revalidateCatalog();
   return { ok: true, title, paragraphs };
 }
 

@@ -178,7 +178,7 @@ export function SessionReadingPrint({
                 </div>
                 <div className="relative z-[1] flex min-w-0 flex-col items-start gap-3 lg:flex-[1_1_300px]">
                   <span className="text-xs tracking-[0.2em]" style={{ color: V3_RED }}>
-                    {`${t("v2.sphereOf", { n: model.order.indexOf(sphereId) + 1 })}${copy.part.trim() ? ` · ${copy.part.trim().toUpperCase()}` : ""}`}
+                    {t("v2.sphereOf", { n: model.order.indexOf(sphereId) + 1 })}
                   </span>
                   <span
                     className="text-[clamp(36px,4vw,56px)] uppercase leading-none tracking-[0.03em]"
@@ -201,7 +201,6 @@ export function SessionReadingPrint({
                 <V2TriangleSvg width={140} sphere={sphereId} star={model.star} onPoint={() => undefined} />
                 <div className="flex min-w-0 flex-col gap-1">
                   <span className="text-sm font-bold">{t("starPage.fragment")}</span>
-                  {copy.part.trim() ? <span className="text-xs leading-snug text-[#6B6461]">{copy.part}</span> : null}
                 </div>
               </div>
 
@@ -238,9 +237,6 @@ export function SessionReadingPrint({
               style={{ background: "rgba(185,147,83,.14)", border: `1.5px solid ${V3_GOLD}` }}
               arm={50}
             >
-              <span className="text-xs tracking-[0.2em]" style={{ color: V3_RED }}>
-                {t("starPage.ancestralProgramsPart")}
-              </span>
               <span
                 className="text-[clamp(36px,4vw,56px)] uppercase leading-none tracking-[0.03em]"
                 style={{ fontFamily: V3_FONT_DISPLAY }}
@@ -264,9 +260,6 @@ export function SessionReadingPrint({
               style={{ background: "rgba(225,32,32,.06)", border: `1.5px solid ${V3_RED}` }}
               arm={50}
             >
-              <span className="text-xs tracking-[0.2em]" style={{ color: V3_RED }}>
-                {t("starPage.fatalErrorPart")}
-              </span>
               <span
                 className="text-[clamp(36px,4vw,56px)] uppercase leading-none tracking-[0.03em]"
                 style={{ fontFamily: V3_FONT_DISPLAY }}

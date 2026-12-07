@@ -7,7 +7,6 @@ import { Link } from "@/i18n/routing";
 import type { SphereId } from "@/lib/engine";
 import {
   BRIDGE_KIND,
-  HOVER_INTRO_POINT,
   isAncestralBridgeId,
   isFatalBridgeId,
   sharesApexReadings,
@@ -66,6 +65,13 @@ function introParagraphs(block: ContentBlock): string[] {
   return contentParagraphs(block);
 }
 
+function titleIfNotGeometry(title: string, geometry: string): string {
+  const next = title.trim();
+  if (!next) return "";
+  if (geometry.trim() && next.toUpperCase() === geometry.trim().toUpperCase()) return "";
+  return next;
+}
+
 export function V3StarExperience({
   model,
   readings,
@@ -122,6 +128,7 @@ export function V3StarExperience({
   const isAdmin = user?.role === "admin";
   const [pinnedTip, setPinnedTip] = useState<HoverTip | null>(null);
   const [introOverrides, setIntroOverrides] = useState<Record<string, { title: string; paragraphs: string[] }>>({});
+  const [nameOverrides, setNameOverrides] = useState<Record<string, string>>({});
   const starBoxRef = useRef<HTMLDivElement>(null);
   const overPopupRef = useRef(false);
   const hoverClearRef = useRef<number | null>(null);
@@ -412,44 +419,42 @@ export function V3StarExperience({
     await buy(paySku, useSavedMethod);
   }
 
-  const labels = Object.fromEntries(model.order.map((id) => [id, model.spheres[id].name])) as Record<SphereId, string>;
+  function displayName(id: string, fallback: string) {
+    const n = nameOverrides[id]?.trim();
+    return n || fallback;
+  }
+  const labels = Object.fromEntries(
+    model.order.map((id) => [id, displayName(id, model.spheres[id].name)])
+  ) as Record<SphereId, string>;
   const viewingMission = active === "soulMission";
   const viewingAncestral = active === "ancestralPrograms";
   const viewingFatal = active === "fatalError";
   const viewingSphere = !viewingMission && !viewingAncestral && !viewingFatal;
   const act = viewingMission
     ? {
-        name: t("starPage.soulMission"),
+        name: displayName("soulMission", t("starPage.soulMission")),
         purpose: missionOpen ? t("starPage.soulMissionPurpose") : t("offer.missionLocked"),
-        part: t("starPage.soulMissionPart"),
+        part: "",
         zone: -1
       }
     : viewingAncestral
       ? {
-          name: t("starPage.ancestralPrograms"),
+          name: displayName("ancestralPrograms", t("starPage.ancestralPrograms")),
           purpose: t("starPage.ancestralProgramsPurpose"),
-          part: t("starPage.ancestralProgramsPart"),
+          part: "",
           zone: -1
         }
       : viewingFatal
         ? {
-            name: t("starPage.fatalError"),
+            name: displayName("fatalError", t("starPage.fatalError")),
             purpose: t("starPage.fatalErrorPurpose"),
-            part: t("starPage.fatalErrorPart"),
+            part: "",
             zone: 2
           }
-        : model.spheres[active as SphereId];
-  const sphereIntroOverride = viewingSphere
-    ? introOverrides[`${active}:${HOVER_INTRO_POINT}`]
-    : viewingMission
-      ? introOverrides[`soulMission:${HOVER_INTRO_POINT}`]
-      : null;
-  const customPart = (
-    sphereIntroOverride?.title ??
-    (viewingSphere ? sphereIntros[active as SphereId]?.title : viewingMission ? missionIntro?.title : viewingFatal ? fatalIntro?.title : "") ??
-    ""
-  ).trim();
-  const partLine = (customPart || act.part).trim();
+        : {
+            ...model.spheres[active as SphereId],
+            name: displayName(active, model.spheres[active as SphereId].name)
+          };
   const purposeLine = act.purpose.trim();
   const sectionIntro = viewingFatal ? fatalIntro : null;
   const sectionIntroTitle = sectionIntro?.title.trim() ?? "";
@@ -485,7 +490,7 @@ export function V3StarExperience({
   const birthArcs = viewingSpirit ? arcs.filter((a) => a.point === "apex") : [];
   const lowerArcs = viewingSpirit ? arcs.filter((a) => a.point !== "apex") : [];
   const progressText = t("starPage.progressCount", { n: nOpen, total: 5 });
-  const missionWords = t("starPage.soulMission").split(" ");
+  const missionWords = displayName("soulMission", t("starPage.soulMission")).split(" ");
   const missionLabel: [string, string] = [missionWords[0] ?? "Миссия", missionWords.slice(1).join(" ") || "души"];
   const ancestralOpenAny = ancestralReadings.some((a) => !a.locked);
   /** Extra tabs stay unselected until clicked — no gold “open” tint. */
@@ -560,7 +565,10 @@ export function V3StarExperience({
       const pointKey =
         ctx && model.star.spheres[ctx].leftBase.id === bridge ? "leftBase" : "rightBase";
       const fatal = ancestral ? false : ctx ? sphereSlotKind(ctx, pointKey) === "fatal_error" : tip.j === 2;
-      eyebrow = (fatal ? t("points.fatal") : t("points.ancestral")).toUpperCase();
+      eyebrow = displayName(
+        fatal ? "fatalError" : "ancestralPrograms",
+        fatal ? t("points.fatal") : t("points.ancestral")
+      );
       value = t("points.arcana", { arcana, value: model.star.bridges[bridge].value });
       hint = ancestral
         ? model.ancestralUnlocked
@@ -577,33 +585,38 @@ export function V3StarExperience({
       const sphere = ZONE_TO_SPHERE[tip.zone];
       const copy = model.spheres[sphere];
       at = O[tip.zone];
-      if (sphere === "spirituality") {
-        eyebrow = t("points.birthMonth").toUpperCase();
-        value = t("points.arcana", { arcana, value: model.star.core.spirituality.value });
-        hint = copy.purpose.trim() || copy.name;
-      } else {
-        eyebrow = (copy.part || t("points.sphereEyebrow")).toUpperCase();
-        value = copy.name;
-        hint = copy.purpose.trim() || t("points.clickRead", { name: copy.name });
-      }
+      const n = model.star.core[sphere].value;
+      eyebrow = displayName(sphere, copy.name);
+      value = t("points.arcana", { arcana, value: n });
+      hint = copy.purpose.trim() || t("points.clickRead", { name: copy.name });
     } else if (tip.kind === "inner") {
       const sphere = ZONE_TO_SPHERE[tip.zone];
       const open = unlocked.has(sphere);
       at = sphereInnerDots(tip.zone)[tip.slot];
       const n = model.star.spheres[sphere][INNER_SLOTS[tip.slot]].value;
-      eyebrow = t("points.inner", { arcana }).toUpperCase();
+      eyebrow = displayName(sphere, model.spheres[sphere].name);
       value = open ? t("points.arcana", { arcana, value: n }) : t("points.hidden");
       hint = open
         ? t("points.clickRead", { name: model.spheres[sphere].name })
         : t("points.opensWith", { name: model.spheres[sphere].name });
     } else {
       at = [0, 0];
-      eyebrow = t("points.soul").toUpperCase();
+      eyebrow = displayName("soulMission", t("points.soul"));
       value = missionOpen ? t("points.arcana", { arcana, value: model.star.core.soulMission.value }) : t("points.hidden");
       hint = missionOpen ? t("points.clickRead", { name: t("points.soul") }) : t("offer.missionLocked");
     }
     const intro = introForTip(tip);
-    const introTitle = intro?.title.trim() ?? "";
+    const geometry =
+      tip.kind === "apex" || tip.kind === "inner"
+        ? model.spheres[ZONE_TO_SPHERE[tip.zone]].part
+        : tip.kind === "mission"
+          ? t("starPage.soulMissionPart")
+          : tip.kind === "bridge"
+            ? BRIDGE_KIND[BRIDGES[tip.j]] === "fatal_error"
+              ? t("starPage.fatalErrorPart")
+              : t("starPage.ancestralProgramsPart")
+            : "";
+    const introTitle = titleIfNotGeometry(intro?.title ?? "", geometry);
     const introParas = intro ? introParagraphs(intro) : [];
     const slot = hoverSlotForTip(tip);
     const hasCustom = Boolean(introOverrides[`${slot.sphere}:${slot.point}`]) || Boolean(introTitle || introParas.length);
@@ -647,6 +660,8 @@ export function V3StarExperience({
         }}
         onSaved={(next) => {
           setIntroOverrides((prev) => ({ ...prev, [`${slot.sphere}:${slot.point}`]: next }));
+          const name = next.title.trim();
+          if (name) setNameOverrides((prev) => ({ ...prev, [slot.sphere]: name }));
         }}
       />
     );
@@ -687,7 +702,7 @@ export function V3StarExperience({
       return (
         <span key={id} style={{ ...base, ...st }}>
           {unlocked.has(id) ? "✓ " : `${i + 1}. `}
-          {model.spheres[id].name}
+          {displayName(id, model.spheres[id].name)}
         </span>
       );
     });
@@ -822,7 +837,7 @@ export function V3StarExperience({
   }
 
   const starBlock = (
-    <div ref={starBoxRef} className="star-ltr relative w-full max-w-[600px]" dir="ltr">
+    <div ref={starBoxRef} className="star-ltr relative w-full max-w-[720px]" dir="ltr">
       <V2StarSvg
         star={model.star}
         mobile
@@ -909,7 +924,7 @@ export function V3StarExperience({
               </div>
             </div>
             <div className="relative flex justify-center">
-              <div className="relative w-full max-w-[620px]">{starBlock}</div>
+              <div className="relative w-full max-w-[740px]">{starBlock}</div>
             </div>
           </CornerFrame>
 
@@ -1086,7 +1101,7 @@ export function V3StarExperience({
                     className="h-2 w-2 shrink-0 rounded-none"
                     style={{ background: st === "a" ? "#FFFFFF" : st === "p" ? "#D9D4DE" : tint.a2 }}
                   />
-                  {model.spheres[id].name}
+                  {displayName(id, model.spheres[id].name)}
                 </button>
               );
             })}
@@ -1153,7 +1168,6 @@ export function V3StarExperience({
                 </span>
                 <div className="flex flex-col gap-0.5">
                   <span className="text-sm font-bold">{t("starPage.fragment")}</span>
-                  {partLine ? <span className="text-xs opacity-70">{partLine}</span> : null}
                 </div>
               </div>
               {activeOpen && viewingSphere ? (
@@ -1202,13 +1216,13 @@ export function V3StarExperience({
                   </div>
                 </div>
                 <div className="relative z-[1] flex min-w-0 flex-col items-start justify-center gap-4 lg:flex-[1_1_300px]">
-                  <span className="text-xs tracking-[0.2em]" style={{ color: V3_RED }}>
-                    {viewingMission
-                      ? t("offer.center")
-                      : viewingAncestral || viewingFatal
-                        ? partLine.toUpperCase()
-                        : `${t("v2.sphereOf", { n: model.order.indexOf(active) + 1 })}${partLine ? ` · ${partLine.toUpperCase()}` : ""}`}
-                  </span>
+                  {viewingMission || viewingSphere ? (
+                    <span className="text-xs tracking-[0.2em]" style={{ color: V3_RED }}>
+                      {viewingMission
+                        ? t("offer.center")
+                        : t("v2.sphereOf", { n: model.order.indexOf(active) + 1 })}
+                    </span>
+                  ) : null}
                   <span
                     className="text-[clamp(40px,4.4vw,62px)] uppercase leading-none tracking-[0.03em]"
                     style={{ fontFamily: V3_FONT_DISPLAY }}

@@ -57,8 +57,11 @@ export function StarHoverPopup({
     const x = rect.left + ((at[0] - STAR_VIEWBOX.x) / STAR_VIEWBOX.w) * rect.width;
     const y = rect.top + ((at[1] - STAR_VIEWBOX.y) / STAR_VIEWBOX.h) * rect.height;
     const pad = 12;
-    const below = y < 220;
-    const maxH = Math.max(160, Math.min(window.innerHeight * 0.7, below ? window.innerHeight - y - 28 : y - pad));
+    const spaceAbove = Math.max(0, y - pad);
+    const spaceBelow = Math.max(0, window.innerHeight - y - pad);
+    const below = spaceBelow > spaceAbove;
+    const room = (below ? spaceBelow : spaceAbove) - 8;
+    const maxH = Math.max(140, Math.min(window.innerHeight * 0.5, 360, room));
     const half = Math.min(190, (window.innerWidth - 24) / 2);
     const left = Math.min(window.innerWidth - pad - half, Math.max(pad + half, x));
     return { left, top: y, maxH, below };
@@ -165,6 +168,9 @@ export function StarHoverPopup({
         top: pos.top,
         width,
         maxHeight: pos.maxH + bridge,
+        overflow: "hidden",
+        display: "flex",
+        flexDirection: "column",
         transform: pos.below ? "translate(-50%, 0)" : "translate(-50%, -100%)",
         pointerEvents: "auto",
         paddingTop: pos.below ? bridge : 0,
@@ -174,8 +180,9 @@ export function StarHoverPopup({
       onMouseLeave={onPopupLeave}
     >
     <div
-      className={`flex max-h-full flex-col gap-1 overflow-y-auto px-4 py-3 shadow-[0_12px_30px_rgba(90,60,30,.15)] ${admin && !editing ? "cursor-text" : ""}`}
+      className={`flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-4 py-3 shadow-[0_12px_30px_rgba(90,60,30,.15)] ${admin && !editing ? "cursor-text" : ""}`}
       style={{
+        maxHeight: pos.maxH,
         overscrollBehavior: "contain",
         background: "rgba(255,255,255,.98)",
         color: V3_INK,
@@ -245,7 +252,7 @@ export function StarHoverPopup({
               {t("hoverTitlePlaceholder")}
             </span>
           ) : null}
-          {value ? (
+          {value && value.trim().toUpperCase() !== heading.trim().toUpperCase() ? (
             <span className="text-[16px] leading-tight" style={{ fontFamily: V3_FONT_DISPLAY }}>
               {value}
             </span>
