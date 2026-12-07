@@ -7,20 +7,10 @@ import { V3Logo } from "./Logo";
 import { V3UserCluster } from "./UserCluster";
 import { CornerFrame } from "./CornerFrame";
 import { LtrText } from "@/components/ui/LtrText";
+import { readingText } from "@/lib/domain/content";
 import type { ArcReading, StarPageModel } from "@/lib/domain/star-page";
 import type { NavStar } from "@/lib/domain/nav-stars";
 import { V3_BTN_RED, V3_CARD, V3_FONT_BODY, V3_FONT_DISPLAY, V3_GOLD, V3_INK, V3_MUTED, V3_RED } from "@/lib/v3";
-
-function readingParagraphs(ar: ArcReading): string[] {
-  const c = ar.content;
-  if (!c) return [];
-  if (c.type === "structured") {
-    return c.blocks
-      .map((b) => [b.label, b.text].filter((s) => s.trim()).join(" — "))
-      .filter((p) => p.trim());
-  }
-  return [c.lead, ...c.paragraphs].filter((p): p is string => Boolean(p?.trim()));
-}
 
 export function V3ChildMatrixExperience({
   model,
@@ -42,7 +32,7 @@ export function V3ChildMatrixExperience({
   const t = useTranslations();
   const arcana = t("terms.arcana");
   const titleName = model.displayName || model.displayDate;
-  const upbringingText = upbringingReadings.flatMap(readingParagraphs);
+  const upbringingText = upbringingReadings.map((ar) => readingText(ar.content)).filter(Boolean).join("\n\n");
 
   function scrollTo(id: string) {
     const el = document.getElementById(id);
@@ -112,9 +102,11 @@ export function V3ChildMatrixExperience({
                 <span className="text-[clamp(36px,3.6vw,50px)] uppercase leading-none tracking-[0.03em]" style={{ fontFamily: V3_FONT_DISPLAY }}>
                   {talentName}
                 </span>
-                <span className="text-[15px] leading-[1.7] text-pretty" style={{ color: "#3A3532" }}>
-                  {talentPurpose}
-                </span>
+                {talentPurpose.trim() ? (
+                  <span className="text-[15px] leading-[1.7] text-pretty" style={{ color: "#3A3532" }}>
+                    {talentPurpose}
+                  </span>
+                ) : null}
               </div>
               <div className="relative flex flex-col gap-3">
                 <span className="text-xs uppercase tracking-[0.14em]" style={{ color: V3_MUTED }}>
@@ -199,13 +191,9 @@ export function V3ChildMatrixExperience({
                 {t("starPage.childUpbringingLead")}
               </span>
             </div>
-            {upbringingText.length > 0 ? (
-              <div className="relative flex max-w-[720px] flex-col gap-3.5">
-                {upbringingText.map((pp, i) => (
-                  <div key={`${i}-${pp.slice(0, 24)}`} className="whitespace-pre-line text-[17px] leading-[1.8] text-pretty" style={{ color: "#2E2A28" }}>
-                    {pp}
-                  </div>
-                ))}
+            {upbringingText ? (
+              <div className="relative max-w-[720px] whitespace-pre-line text-[17px] leading-[1.8] text-pretty" style={{ color: "#2E2A28" }}>
+                {upbringingText}
               </div>
             ) : null}
           </CornerFrame>

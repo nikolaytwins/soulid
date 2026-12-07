@@ -7,7 +7,7 @@ import {
   type PatternScope
 } from "@/lib/engine/patterns";
 import type { SphereId, StarResult } from "@/lib/engine";
-import type { ContentBlock } from "@/lib/domain/content";
+import { blocksToParagraphs, type ContentBlock } from "@/lib/domain/content";
 
 export type PatternReading = {
   id: string;
@@ -24,7 +24,7 @@ function parseBody(title: string, body: string, contentType: string, isDemo: boo
   try {
     const parsed = JSON.parse(body) as { paragraphs?: string[]; blocks?: { mark: string; label: string; text: string }[] };
     if (contentType === "structured" && parsed.blocks) {
-      return { type: "structured", title, blocks: parsed.blocks, isDemo };
+      return { type: "plain", title, paragraphs: blocksToParagraphs(parsed.blocks), isDemo };
     }
     return { type: "plain", title, paragraphs: parsed.paragraphs ?? [body], isDemo };
   } catch {

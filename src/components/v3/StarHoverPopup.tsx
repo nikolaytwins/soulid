@@ -14,7 +14,6 @@ export function StarHoverPopup({
   at,
   eyebrow,
   value,
-  hint,
   introTitle,
   introParas,
   admin,
@@ -30,7 +29,6 @@ export function StarHoverPopup({
   at: Pt;
   eyebrow: string;
   value: string;
-  hint: string;
   introTitle: string;
   introParas: string[];
   admin: boolean;
@@ -64,8 +62,16 @@ export function StarHoverPopup({
   const [text, setText] = useState(introParas.join("\n\n"));
   const [status, setStatus] = useState<string | null>(null);
   const [pending, start] = useTransition();
-  const rich = introParas.length > 0 || Boolean(introTitle) || admin;
+  const titleShown = introTitle.trim();
+  const bodyShown = introParas.join("\n\n").trim();
+  const rich = Boolean(titleShown || bodyShown || admin);
   const paraKey = introParas.join("\n\n");
+
+  function startEdit() {
+    setTitle(titleShown || eyebrow);
+    setText(paraKey);
+    setEditing(true);
+  }
 
   useEffect(() => {
     setTitle(introTitle);
@@ -139,14 +145,11 @@ export function StarHoverPopup({
         color: V3_INK,
         borderTop: `1px solid ${V3_RED}`,
         transform: pos.below ? "translate(-50%, 16px)" : "translate(-50%, calc(-100% - 16px))",
-        pointerEvents: "auto"
+        pointerEvents: pinned || editing ? "auto" : "none"
       }}
       onMouseEnter={onPopupEnter}
       onMouseLeave={onPopupLeave}
     >
-      <span className="shrink-0 text-[11px] tracking-[0.16em]" style={{ color: V3_RED }}>
-        {eyebrow}
-      </span>
       {admin ? (
         <span className="shrink-0 text-[11px] leading-snug" style={{ color: V3_MUTED }}>
           {t("hoverEditHint")}
@@ -200,45 +203,51 @@ export function StarHoverPopup({
         </>
       ) : rich ? (
         <>
-          {introTitle && introTitle.toUpperCase() !== eyebrow ? (
+          {titleShown ? (
             <span
               className={`text-[20px] leading-tight ${admin ? "cursor-text rounded-sm hover:bg-[rgba(185,147,83,.12)]" : ""}`}
               style={{ fontFamily: V3_FONT_DISPLAY }}
-              onClick={admin ? () => setEditing(true) : undefined}
+              onClick={admin ? startEdit : undefined}
             >
-              {introTitle}
+              {titleShown}
+            </span>
+          ) : admin && eyebrow ? (
+            <span
+              className="cursor-text text-[20px] leading-tight hover:bg-[rgba(185,147,83,.12)]"
+              style={{ fontFamily: V3_FONT_DISPLAY }}
+              onClick={startEdit}
+            >
+              {eyebrow}
             </span>
           ) : admin ? (
             <span
               className="cursor-text text-[15px] leading-tight hover:bg-[rgba(185,147,83,.12)]"
               style={{ fontFamily: V3_FONT_DISPLAY, color: V3_MUTED }}
-              onClick={() => setEditing(true)}
+              onClick={startEdit}
             >
               {t("hoverTitlePlaceholder")}
             </span>
           ) : null}
-          {introParas.map((p, i) => (
+          {bodyShown ? (
             <span
-              key={`${i}-${p.slice(0, 24)}`}
               className={`whitespace-pre-line text-[13px] leading-snug ${admin ? "cursor-text rounded-sm hover:bg-[rgba(185,147,83,.12)]" : ""}`}
               style={{ color: "#3A3532" }}
-              onClick={admin ? () => setEditing(true) : undefined}
+              onClick={admin ? startEdit : undefined}
             >
-              {p}
+              {bodyShown}
             </span>
-          ))}
-          {admin && introParas.length === 0 ? (
+          ) : admin ? (
             <span
               className="cursor-text whitespace-pre-line text-[13px] leading-snug hover:bg-[rgba(185,147,83,.12)]"
               style={{ color: V3_MUTED }}
-              onClick={() => setEditing(true)}
+              onClick={startEdit}
             >
               {t("hoverTextPlaceholder")}
             </span>
           ) : null}
-          {hint ? (
-            <span className="text-xs leading-snug" style={{ color: V3_MUTED }}>
-              {hint}
+          {!titleShown && !bodyShown && !admin ? (
+            <span className="text-[20px]" style={{ fontFamily: V3_FONT_DISPLAY }}>
+              {value}
             </span>
           ) : null}
           {status ? (
@@ -248,14 +257,9 @@ export function StarHoverPopup({
           ) : null}
         </>
       ) : (
-        <>
-          <span className="text-[20px]" style={{ fontFamily: V3_FONT_DISPLAY }}>
-            {value}
-          </span>
-          <span className="text-xs leading-snug" style={{ color: V3_MUTED }}>
-            {hint}
-          </span>
-        </>
+        <span className="text-[20px]" style={{ fontFamily: V3_FONT_DISPLAY }}>
+          {value}
+        </span>
       )}
     </div>,
     document.body

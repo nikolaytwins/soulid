@@ -15,7 +15,6 @@ const saveBtn = "v3-btn-red rounded-none px-4 py-2.5 text-sm font-semibold disab
 export function InterpretationForm({
   id,
   arcanaValue,
-  contentType,
   initialOrigin,
   title,
   edit,
@@ -26,7 +25,6 @@ export function InterpretationForm({
 }: {
   id: string;
   arcanaValue: number;
-  contentType: string;
   initialOrigin: string;
   title: string;
   edit: EditableInterpretation;
@@ -39,7 +37,6 @@ export function InterpretationForm({
   const [pending, start] = useTransition();
   const [origin, setOrigin] = useState(initialOrigin);
   const [status, setStatus] = useState<string | null>(null);
-  const structured = contentType === "structured";
 
   function statusText(sync: Sync) {
     const parts = [t("contentSaved")];
@@ -84,7 +81,7 @@ export function InterpretationForm({
       }}
     >
       <input type="hidden" name="id" value={id} />
-      <input type="hidden" name="contentType" value={contentType} />
+      <input type="hidden" name="contentType" value="plain" />
 
       <div className="mb-4 flex items-center gap-3">
         {variant === "intro" ? null : (
@@ -109,28 +106,10 @@ export function InterpretationForm({
         <input name="title" defaultValue={title} className={field} />
       </label>
 
-      {structured ? (
-        <div className="mt-4 grid gap-3">
-          {edit.blocks.map((b, i) => (
-            <div key={i} className="rounded-none border border-[rgba(26,26,26,.15)] bg-[rgba(255,255,255,.72)] p-3">
-              <input type="hidden" name={`blockMark${i}`} value={b.mark} />
-              <label className="text-xs font-semibold tracking-wide text-faint">
-                {t("contentBlockLabel")}
-                <input name={`blockLabel${i}`} defaultValue={b.label} className={field} />
-              </label>
-              <label className="mt-2 block text-xs font-semibold tracking-wide text-faint">
-                {t("contentBlockText")}
-                <textarea name={`blockText${i}`} defaultValue={b.text} rows={3} className={field} />
-              </label>
-            </div>
-          ))}
-        </div>
-      ) : (
-        <label className="mt-3 block text-xs font-semibold tracking-wide text-faint">
-          {variant === "intro" ? t("contentHoverIntroText") : t("contentText")}
-          <textarea name="text" defaultValue={edit.text} rows={variant === "intro" ? 10 : 12} className={field} />
-        </label>
-      )}
+      <label className="mt-3 block text-xs font-semibold tracking-wide text-faint">
+        {variant === "intro" ? t("contentHoverIntroText") : t("contentText")}
+        <textarea name="text" defaultValue={edit.text} rows={variant === "intro" ? 10 : 12} className={field} />
+      </label>
 
       <div className="mt-4 flex flex-wrap items-center gap-4">
         <button type="submit" disabled={pending} className={saveBtn}>

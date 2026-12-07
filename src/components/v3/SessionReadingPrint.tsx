@@ -8,6 +8,7 @@ import { SphereArt } from "./SphereArt";
 import { V2StarSvg } from "./StarSvg";
 import { V2TriangleSvg } from "./TriangleSvg";
 import { LtrText } from "@/components/ui/LtrText";
+import { readingText } from "@/lib/domain/content";
 import {
   V3_BOOK_BG,
   V3_BTN_RED,
@@ -22,14 +23,12 @@ import {
 
 function ArcBlock({
   ar,
-  arcana,
   highlight
 }: {
   ar: SessionReadingModel["readings"][SphereId][number];
-  arcana: string;
+  arcana?: string;
   highlight?: boolean;
 }) {
-  const t = useTranslations();
   return (
     <CornerFrame
       className="session-print-block relative flex flex-col gap-5 overflow-visible p-[clamp(22px,3vw,36px)]"
@@ -57,50 +56,21 @@ function ArcBlock({
           <span className="text-xs tracking-[0.18em]" style={{ color: V3_RED }}>
             {ar.roleUp}
           </span>
-          <span
-            className="text-[clamp(28px,2.8vw,38px)] uppercase leading-none tracking-[0.03em]"
-            style={{ fontFamily: V3_FONT_DISPLAY }}
-          >
-            {ar.content?.title ?? t("points.arcana", { arcana, value: ar.value })}
-          </span>
+          {ar.content?.title.trim() ? (
+            <span
+              className="text-[clamp(28px,2.8vw,38px)] uppercase leading-none tracking-[0.03em]"
+              style={{ fontFamily: V3_FONT_DISPLAY }}
+            >
+              {ar.content.title.trim()}
+            </span>
+          ) : null}
         </div>
       </div>
-      {ar.content?.type === "structured" ? (
-        <div className="relative grid grid-cols-[repeat(auto-fit,minmax(min(100%,260px),1fr))] gap-3.5">
-          {ar.content.blocks.map((sb) => (
-            <div
-              key={sb.label}
-              className="flex flex-col gap-2.5 px-5 py-5"
-              style={{ background: "rgba(255,255,255,.55)", border: "1px solid rgba(185,147,83,.35)" }}
-            >
-              <div className="flex items-center gap-2.5">
-                <span className="w-5 text-[22px]" style={{ color: V3_RED, fontFamily: V3_FONT_DISPLAY }}>
-                  {sb.mark}
-                </span>
-                <span className="text-[19px] uppercase tracking-[0.06em]" style={{ fontFamily: V3_FONT_DISPLAY }}>
-                  {sb.label}
-                </span>
-              </div>
-              <div className="whitespace-pre-line text-base leading-[1.7] text-pretty" style={{ color: "#2E2A28" }}>
-                {sb.text}
-              </div>
-            </div>
-          ))}
+      {readingText(ar.content) ? (
+        <div className="relative max-w-[720px] whitespace-pre-line text-[17px] leading-[1.8] text-pretty" style={{ color: "#2E2A28" }}>
+          {readingText(ar.content)}
         </div>
-      ) : (
-        <div className="relative flex max-w-[720px] flex-col gap-3.5">
-          {ar.content?.type === "plain" && ar.content.lead ? (
-            <div className="whitespace-pre-line text-[17px] leading-[1.8] text-pretty" style={{ color: "#2E2A28" }}>
-              {ar.content.lead}
-            </div>
-          ) : null}
-          {(ar.content?.type === "plain" ? ar.content.paragraphs : []).map((pp) => (
-            <div key={pp.slice(0, 32)} className="whitespace-pre-line text-[17px] leading-[1.8] text-pretty" style={{ color: "#2E2A28" }}>
-              {pp}
-            </div>
-          ))}
-        </div>
-      )}
+      ) : null}
     </CornerFrame>
   );
 }
@@ -208,7 +178,7 @@ export function SessionReadingPrint({
                 </div>
                 <div className="relative z-[1] flex min-w-0 flex-col items-start gap-3 lg:flex-[1_1_300px]">
                   <span className="text-xs tracking-[0.2em]" style={{ color: V3_RED }}>
-                    {`${t("v2.sphereOf", { n: model.order.indexOf(sphereId) + 1 })} · ${copy.part.toUpperCase()}`}
+                    {`${t("v2.sphereOf", { n: model.order.indexOf(sphereId) + 1 })}${copy.part.trim() ? ` · ${copy.part.trim().toUpperCase()}` : ""}`}
                   </span>
                   <span
                     className="text-[clamp(36px,4vw,56px)] uppercase leading-none tracking-[0.03em]"
@@ -231,7 +201,7 @@ export function SessionReadingPrint({
                 <V2TriangleSvg width={140} sphere={sphereId} star={model.star} onPoint={() => undefined} />
                 <div className="flex min-w-0 flex-col gap-1">
                   <span className="text-sm font-bold">{t("starPage.fragment")}</span>
-                  <span className="text-xs leading-snug text-[#6B6461]">{copy.part}</span>
+                  {copy.part.trim() ? <span className="text-xs leading-snug text-[#6B6461]">{copy.part}</span> : null}
                 </div>
               </div>
 

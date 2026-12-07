@@ -1,5 +1,6 @@
 import { createElement as h, type ReactNode } from "react";
 import { diamond, INNER_ANGLES, OUTER_ANGLES, lerp, polar, pts, starGeometry, type Pt } from "@/components/star/geometry";
+import { pointerStillOnStar, type StarPointerLeave } from "@/components/star/pointer-on-star";
 import type { SphereId, StarResult } from "@/lib/engine";
 import { ZONE_TO_SPHERE } from "@/lib/engine";
 import { V3_GOLD, V3_INK, V3_RED } from "@/lib/v3";
@@ -165,7 +166,8 @@ export function V2StarSvg(props: Props) {
         props.onHoverZone(i);
         props.onHoverTip({ kind: "apex", zone: i });
       },
-      onPointerLeave: () => {
+      onPointerLeave: (e: StarPointerLeave) => {
+        if (pointerStillOnStar(e)) return;
         props.onHoverZone(null);
         props.onHoverTip(null);
       },
@@ -225,7 +227,10 @@ export function V2StarSvg(props: Props) {
           e.stopPropagation();
           props.onHoverTip({ kind: "inner", zone: i, slot });
         },
-        onPointerLeave: () => props.onHoverTip(null)
+        onPointerLeave: (e: StarPointerLeave) => {
+          if (pointerStillOnStar(e)) return;
+          props.onHoverTip(null);
+        }
       };
       top.push(h("circle", { key: K(), cx: p[0], cy: p[1], r: 1.5, fill: G, opacity: lo, ...NP }));
       top.push(
@@ -247,12 +252,14 @@ export function V2StarSvg(props: Props) {
             )
           : hidden(x, y, v, sz, K())
       );
+      const hitR = Math.max(mobile ? 22 : 20, Math.hypot(x - p[0], y - p[1]) / 2 + (mobile ? 18 : 16));
       innerHits.push(
         h(
           "g",
           { key: K(), ...innerEv },
-          h("circle", { cx: p[0], cy: p[1], r: mobile ? 16 : 14, fill: "transparent" }),
-          h("circle", { cx: x, cy: y, r: mobile ? 20 : 18, fill: "transparent" })
+          h("circle", { cx: p[0], cy: p[1], r: mobile ? 22 : 20, fill: "transparent" }),
+          h("circle", { cx: x, cy: y, r: mobile ? 26 : 22, fill: "transparent" }),
+          h("circle", { cx: (p[0] + x) / 2, cy: (p[1] + y) / 2, r: hitR, fill: "transparent" })
         )
       );
     });
@@ -349,7 +356,8 @@ export function V2StarSvg(props: Props) {
         props.onHoverPt(j);
         props.onHoverTip({ kind: "bridge", j });
       },
-      onPointerLeave: () => {
+      onPointerLeave: (e: StarPointerLeave) => {
+        if (pointerStillOnStar(e)) return;
         props.onHoverPt(null);
         props.onHoverTip(null);
       }
@@ -387,7 +395,10 @@ export function V2StarSvg(props: Props) {
         props.onMission();
       },
       onPointerEnter: () => props.onHoverTip({ kind: "mission" }),
-      onPointerLeave: () => props.onHoverTip(null)
+      onPointerLeave: (e: StarPointerLeave) => {
+        if (pointerStillOnStar(e)) return;
+        props.onHoverTip(null);
+      }
     })
   );
 
@@ -460,7 +471,8 @@ export function V2StarSvg(props: Props) {
         props.onHoverZone(i);
         props.onHoverTip({ kind: "apex", zone: i });
       },
-      onPointerLeave: () => {
+      onPointerLeave: (e: StarPointerLeave) => {
+        if (pointerStillOnStar(e)) return;
         props.onHoverZone(null);
         props.onHoverTip(null);
       },

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contentParagraphs, isMeaningfulContent, type ContentBlock } from "./content";
+import { contentParagraphs, isMeaningfulContent, readingText, type ContentBlock } from "./content";
 
 describe("hover intro content", () => {
   it("treats empty demo slots as missing", () => {
@@ -32,5 +32,27 @@ describe("hover intro content", () => {
         isDemo: false
       })
     ).toEqual(["Коротко.", "Вот что это такое."]);
+  });
+
+  it("joins money-style blocks into one replaceable article", () => {
+    expect(
+      readingText({
+        type: "structured",
+        title: "Реализация",
+        blocks: [
+          { mark: "•", label: "Талант", text: "Первый абзац." },
+          { mark: "•", label: "Проявление в плюсе", text: "Второй абзац." }
+        ],
+        isDemo: false
+      })
+    ).toBe("Талант\nПервый абзац.\n\nПроявление в плюсе\nВторой абзац.");
+    expect(
+      readingText({
+        type: "plain",
+        title: "Реализация",
+        paragraphs: ["Первый абзац.", "Второй абзац."],
+        isDemo: false
+      })
+    ).toBe("Первый абзац.\n\nВторой абзац.");
   });
 });

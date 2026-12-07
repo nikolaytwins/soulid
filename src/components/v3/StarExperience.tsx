@@ -7,6 +7,7 @@ import { Link } from "@/i18n/routing";
 import type { SphereId } from "@/lib/engine";
 import {
   BRIDGE_KIND,
+  HOVER_INTRO_POINT,
   isAncestralBridgeId,
   isFatalBridgeId,
   sharesApexReadings,
@@ -23,7 +24,7 @@ import { V3UserCluster } from "./UserCluster";
 import { CornerFrame } from "./CornerFrame";
 import { DecodeArcCard } from "./DecodeArcCard";
 import { sphereInnerDots, starGeometry, type Pt } from "@/components/star/geometry";
-import type { ContentBlock } from "@/lib/domain/content";
+import { contentParagraphs, readingText, type ContentBlock } from "@/lib/domain/content";
 import type { ArcReading, StarPageModel } from "@/lib/domain/star-page";
 import type { PatternReading } from "@/lib/domain/patterns";
 import type { NavStar } from "@/lib/domain/nav-stars";
@@ -62,12 +63,7 @@ const BRIDGES = ["p23", "p34", "p45", "p51", "p12"] as const;
 const INNER_SLOTS = ["innerLeft", "innerRight", "innerBottom"] as const;
 
 function introParagraphs(block: ContentBlock): string[] {
-  if (block.type === "structured") {
-    return block.blocks
-      .map((b) => [b.label, b.text].filter((s) => s.trim()).join(" — "))
-      .filter((p) => p.trim());
-  }
-  return [block.lead, ...block.paragraphs].filter((p): p is string => Boolean(p?.trim()));
+  return contentParagraphs(block);
 }
 
 export function V3StarExperience({
@@ -129,6 +125,7 @@ export function V3StarExperience({
   const starBoxRef = useRef<HTMLDivElement>(null);
   const overPopupRef = useRef(false);
   const hoverClearRef = useRef<number | null>(null);
+  const hoverGenRef = useRef(0);
 
   useEffect(() => {
     const mq = window.matchMedia("(hover: hover) and (pointer: fine)");
@@ -442,6 +439,18 @@ export function V3StarExperience({
             zone: 2
           }
         : model.spheres[active as SphereId];
+  const sphereIntroOverride = viewingSphere
+    ? introOverrides[`${active}:${HOVER_INTRO_POINT}`]
+    : viewingMission
+      ? introOverrides[`soulMission:${HOVER_INTRO_POINT}`]
+      : null;
+  const customPart = (
+    sphereIntroOverride?.title ??
+    (viewingSphere ? sphereIntros[active as SphereId]?.title : viewingMission ? missionIntro?.title : viewingFatal ? fatalIntro?.title : "") ??
+    ""
+  ).trim();
+  const partLine = (customPart || (isAdmin ? act.part : "")).trim();
+  const purposeLine = act.purpose.trim();
   const sectionIntro = viewingFatal ? fatalIntro : null;
   const sectionIntroTitle = sectionIntro?.title.trim() ?? "";
   const sectionIntroParas = sectionIntro ? introParagraphs(sectionIntro) : [];
@@ -539,11 +548,9 @@ export function V3StarExperience({
     let at: Pt = [0, 0];
     let eyebrow = "";
     let value = "";
-    let hint = "";
     if (tip.kind === "bridge") {
       at = I[tip.j];
       const ks = ptSpheres(tip.j);
-      const open = ks.some((s) => unlocked.has(s));
       const bridge = BRIDGES[tip.j];
       const ancestral = BRIDGE_KIND[bridge] === "ancestral_program";
       const ctx =
@@ -553,17 +560,6 @@ export function V3StarExperience({
       const fatal = ancestral ? false : ctx ? sphereSlotKind(ctx, pointKey) === "fatal_error" : tip.j === 2;
       eyebrow = (fatal ? t("points.fatal") : t("points.ancestral")).toUpperCase();
       value = t("points.arcana", { arcana, value: model.star.bridges[bridge].value });
-      hint = ancestral
-        ? model.ancestralUnlocked
-          ? t("points.clickReadAncestral")
-          : t("points.opensPaid")
-        : fatal
-          ? model.fatalUnlocked
-            ? t("points.clickReadFatal")
-            : t("points.opensPaid")
-          : open && ctx
-            ? t("points.clickRead", { name: model.spheres[ctx].name })
-            : t("points.opensWith", { name: model.spheres[ks[0]].name });
     } else if (tip.kind === "apex") {
       const sphere = ZONE_TO_SPHERE[tip.zone];
       const copy = model.spheres[sphere];
@@ -571,11 +567,9 @@ export function V3StarExperience({
       if (sphere === "spirituality") {
         eyebrow = t("points.birthMonth").toUpperCase();
         value = t("points.arcana", { arcana, value: model.star.core.spirituality.value });
-        hint = copy.name;
       } else {
         eyebrow = (copy.part || t("points.sphereEyebrow")).toUpperCase();
         value = copy.name;
-        hint = copy.purpose.trim() || t("points.clickRead", { name: copy.name });
       }
     } else if (tip.kind === "inner") {
       const sphere = ZONE_TO_SPHERE[tip.zone];
@@ -584,14 +578,10 @@ export function V3StarExperience({
       const n = model.star.spheres[sphere][INNER_SLOTS[tip.slot]].value;
       eyebrow = t("points.inner", { arcana }).toUpperCase();
       value = open ? t("points.arcana", { arcana, value: n }) : t("points.hidden");
-      hint = open
-        ? t("points.clickRead", { name: model.spheres[sphere].name })
-        : t("points.opensWith", { name: model.spheres[sphere].name });
     } else {
       at = [0, 0];
       eyebrow = t("points.soul").toUpperCase();
       value = missionOpen ? t("points.arcana", { arcana, value: model.star.core.soulMission.value }) : t("points.hidden");
-      hint = missionOpen ? t("points.clickRead", { name: t("points.soul") }) : t("offer.missionLocked");
     }
     const intro = introForTip(tip);
     const introTitle = intro?.title.trim() ?? "";
@@ -603,7 +593,6 @@ export function V3StarExperience({
         at={at}
         eyebrow={eyebrow}
         value={value}
-        hint={hint}
         introTitle={introTitle}
         introParas={introParas}
         admin={isAdmin}
@@ -834,10 +823,13 @@ export function V3StarExperience({
           }
           if (pinnedTip) return;
           if (tip) {
+            hoverGenRef.current += 1;
             setHoverTip(tip);
             return;
           }
+          const gen = hoverGenRef.current;
           hoverClearRef.current = window.setTimeout(() => {
+            if (hoverGenRef.current !== gen) return;
             if (!overPopupRef.current) setHoverTip(null);
           }, 220);
         }}
@@ -932,7 +924,9 @@ export function V3StarExperience({
               </div>
               <div className="relative flex flex-col gap-3">
                 <span className="text-[clamp(36px,3.6vw,50px)] uppercase leading-none tracking-[0.03em]" style={{ fontFamily: V3_FONT_DISPLAY }}>{act.name}</span>
-                <span className="text-[15px] leading-[1.7] text-pretty" style={{ color: "#3A3532" }}>{act.purpose}</span>
+                {purposeLine ? (
+                  <span className="text-[15px] leading-[1.7] text-pretty" style={{ color: "#3A3532" }}>{purposeLine}</span>
+                ) : null}
                 {sectionIntro && (showSectionIntroTitle || sectionIntroParas.length > 0) ? (
                   <div className="flex flex-col gap-2 border-t border-[rgba(185,147,83,.35)] pt-3">
                     {showSectionIntroTitle ? (
@@ -940,11 +934,11 @@ export function V3StarExperience({
                         {sectionIntroTitle}
                       </span>
                     ) : null}
-                    {sectionIntroParas.map((p) => (
-                      <span key={p.slice(0, 40)} className="whitespace-pre-line text-[15px] leading-[1.7] text-pretty" style={{ color: "#3A3532" }}>
-                        {p}
+                    {sectionIntroParas.length ? (
+                      <span className="whitespace-pre-line text-[15px] leading-[1.7] text-pretty" style={{ color: "#3A3532" }}>
+                        {sectionIntroParas.join("\n\n")}
                       </span>
-                    ))}
+                    ) : null}
                   </div>
                 ) : null}
               </div>
@@ -1129,7 +1123,7 @@ export function V3StarExperience({
                 </span>
                 <div className="flex flex-col gap-0.5">
                   <span className="text-sm font-bold">{t("starPage.fragment")}</span>
-                  <span className="text-xs opacity-70">{act.part}</span>
+                  {partLine ? <span className="text-xs opacity-70">{partLine}</span> : null}
                 </div>
               </div>
               {activeOpen && viewingSphere ? (
@@ -1178,22 +1172,32 @@ export function V3StarExperience({
                   </div>
                 </div>
                 <div className="relative z-[1] flex min-w-0 flex-col items-start justify-center gap-4 lg:flex-[1_1_300px]">
-                  <span className="text-xs tracking-[0.2em]" style={{ color: V3_RED }}>
-                    {viewingMission
-                      ? t("offer.center")
-                      : viewingAncestral || viewingFatal
-                        ? act.part.toUpperCase()
-                        : `${t("v2.sphereOf", { n: model.order.indexOf(active) + 1 })} · ${act.part.toUpperCase()}`}
-                  </span>
+                  {viewingMission || viewingAncestral || viewingFatal ? (
+                    partLine ? (
+                      <span className="text-xs tracking-[0.2em]" style={{ color: V3_RED }}>
+                        {partLine.toUpperCase()}
+                      </span>
+                    ) : viewingMission ? (
+                      <span className="text-xs tracking-[0.2em]" style={{ color: V3_RED }}>
+                        {t("offer.center")}
+                      </span>
+                    ) : null
+                  ) : (
+                    <span className="text-xs tracking-[0.2em]" style={{ color: V3_RED }}>
+                      {`${t("v2.sphereOf", { n: model.order.indexOf(active) + 1 })}${partLine ? ` · ${partLine.toUpperCase()}` : ""}`}
+                    </span>
+                  )}
                   <span
                     className="text-[clamp(40px,4.4vw,62px)] uppercase leading-none tracking-[0.03em]"
                     style={{ fontFamily: V3_FONT_DISPLAY }}
                   >
                     {act.name}
                   </span>
-                  <span className="text-[17px] leading-[1.75] text-pretty" style={{ color: "#2E2A28" }}>
-                    {act.purpose}
-                  </span>
+                  {purposeLine ? (
+                    <span className="text-[17px] leading-[1.75] text-pretty" style={{ color: "#2E2A28" }}>
+                      {purposeLine}
+                    </span>
+                  ) : null}
                   <span
                     className="px-3 py-1.5 text-[12px] tracking-[0.14em]"
                     style={
@@ -1398,13 +1402,11 @@ export function V3StarExperience({
                   {patterns.map((pattern) => (
                     <article key={pattern.id} className="flex flex-col gap-2 rounded-none border border-[rgba(26,26,26,.08)] p-5">
                       <span className="font-[Forum,serif] text-2xl font-medium">{pattern.title}</span>
-                      {pattern.content?.type === "plain"
-                        ? pattern.content.paragraphs.map((pp) => (
-                            <p key={pp.slice(0, 24)} className="whitespace-pre-line text-[17px] leading-[1.75] text-[#5B5566]">
-                              {pp}
-                            </p>
-                          ))
-                        : null}
+                      {readingText(pattern.content) ? (
+                        <p className="whitespace-pre-line text-[17px] leading-[1.75] text-[#5B5566]">
+                          {readingText(pattern.content)}
+                        </p>
+                      ) : null}
                     </article>
                   ))}
                 </section>
@@ -1823,24 +1825,9 @@ function PointPanel({
         ))}
       </div>
       <div className="text-[17px] font-bold leading-snug">{t("points.leadIn", { name: model.spheres[ctx].name })}</div>
-      {content?.type === "plain" ? (
-        <>
-          {content.lead ? <div className="whitespace-pre-line text-pretty text-base leading-[1.75] text-[#5B5566]">{content.lead}</div> : null}
-          {content.paragraphs.map((p) => (
-            <div key={p.slice(0, 16)} className="whitespace-pre-line text-pretty text-base leading-[1.75] text-[#5B5566]">
-              {p}
-            </div>
-          ))}
-        </>
-      ) : content?.type === "structured" ? (
-        content.blocks.map((sb) => (
-          <div key={sb.label} className="flex flex-col gap-2 rounded-none border border-[rgba(26,26,26,.08)] bg-white px-4 py-3">
-            <span className="text-sm font-bold">
-              {sb.mark} {sb.label}
-            </span>
-            <span className="text-pretty text-base leading-[1.75] text-[#5B5566]">{sb.text}</span>
-          </div>
-        ))
+      {content?.title.trim() ? <div className="text-[17px] font-bold leading-snug">{content.title.trim()}</div> : null}
+      {readingText(content) ? (
+        <div className="whitespace-pre-line text-pretty text-base leading-[1.75] text-[#5B5566]">{readingText(content)}</div>
       ) : null}
       <div className="rounded-none bg-[#F6F3F3] px-4 py-3.5 text-[13px] leading-relaxed text-[#6E6878]">
         {unlocked.has(other) ? t("points.samePoint", { name: model.spheres[other].name }) : t("points.samePointLocked", { name: model.spheres[other].name })}
@@ -1883,11 +1870,11 @@ function AncestralPanel({
               {intro.title.trim()}
             </span>
           ) : null}
-          {introParas.map((p) => (
-            <span key={p.slice(0, 40)} className="whitespace-pre-line text-pretty text-base leading-[1.75] text-[#5B5566]">
-              {p}
+          {introParas.length ? (
+            <span className="whitespace-pre-line text-pretty text-base leading-[1.75] text-[#5B5566]">
+              {introParas.join("\n\n")}
             </span>
-          ))}
+          ) : null}
         </div>
       ) : null}
       {ks.length === 2 ? (
@@ -1895,24 +1882,9 @@ function AncestralPanel({
           {t("points.leadInAncestral", { a: model.spheres[ks[0]].name, b: model.spheres[ks[1]].name })}
         </div>
       ) : null}
-      {content?.type === "plain" ? (
-        <>
-          {content.lead ? <div className="whitespace-pre-line text-pretty text-base leading-[1.75] text-[#5B5566]">{content.lead}</div> : null}
-          {content.paragraphs.map((p) => (
-            <div key={p.slice(0, 16)} className="whitespace-pre-line text-pretty text-base leading-[1.75] text-[#5B5566]">
-              {p}
-            </div>
-          ))}
-        </>
-      ) : content?.type === "structured" ? (
-        content.blocks.map((sb) => (
-          <div key={sb.label} className="flex flex-col gap-2 rounded-none border border-[rgba(26,26,26,.08)] bg-white px-4 py-3">
-            <span className="text-sm font-bold">
-              {sb.mark} {sb.label}
-            </span>
-            <span className="text-pretty text-base leading-[1.75] text-[#5B5566]">{sb.text}</span>
-          </div>
-        ))
+      {content?.title.trim() ? <div className="text-[17px] font-bold leading-snug">{content.title.trim()}</div> : null}
+      {readingText(content) ? (
+        <div className="whitespace-pre-line text-pretty text-base leading-[1.75] text-[#5B5566]">{readingText(content)}</div>
       ) : null}
     </>
   );
@@ -1951,32 +1923,17 @@ function FatalPanel({
               {intro.title.trim()}
             </span>
           ) : null}
-          {introParas.map((p) => (
-            <span key={p.slice(0, 40)} className="whitespace-pre-line text-pretty text-base leading-[1.75] text-[#5B5566]">
-              {p}
+          {introParas.length ? (
+            <span className="whitespace-pre-line text-pretty text-base leading-[1.75] text-[#5B5566]">
+              {introParas.join("\n\n")}
             </span>
-          ))}
+          ) : null}
         </div>
       ) : null}
       <div className="text-[17px] font-bold leading-snug">{t("points.leadInFatal")}</div>
-      {content?.type === "plain" ? (
-        <>
-          {content.lead ? <div className="whitespace-pre-line text-pretty text-base leading-[1.75] text-[#5B5566]">{content.lead}</div> : null}
-          {content.paragraphs.map((p) => (
-            <div key={p.slice(0, 16)} className="whitespace-pre-line text-pretty text-base leading-[1.75] text-[#5B5566]">
-              {p}
-            </div>
-          ))}
-        </>
-      ) : content?.type === "structured" ? (
-        content.blocks.map((sb) => (
-          <div key={sb.label} className="flex flex-col gap-2 rounded-none border border-[rgba(26,26,26,.08)] bg-white px-4 py-3">
-            <span className="text-sm font-bold">
-              {sb.mark} {sb.label}
-            </span>
-            <span className="text-pretty text-base leading-[1.75] text-[#5B5566]">{sb.text}</span>
-          </div>
-        ))
+      {content?.title.trim() ? <div className="text-[17px] font-bold leading-snug">{content.title.trim()}</div> : null}
+      {readingText(content) ? (
+        <div className="whitespace-pre-line text-pretty text-base leading-[1.75] text-[#5B5566]">{readingText(content)}</div>
       ) : null}
     </>
   );

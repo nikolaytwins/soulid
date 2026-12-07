@@ -79,6 +79,13 @@ export function blocksToParagraphs(blocks: readonly { label?: string; text?: str
     .filter(Boolean);
 }
 
+/** One article of text for the star page — not a grid of old four-block cards. */
+export function readingText(block: ContentBlock | null | undefined): string {
+  if (!block) return "";
+  if (block.type === "structured") return blocksToParagraphs(block.blocks).join("\n\n");
+  return [block.lead, ...block.paragraphs].filter((p): p is string => Boolean(p?.trim())).join("\n\n");
+}
+
 export function serializePlainBody(text: string): string {
   const paragraphs = text
     .split(/\n\s*\n/)

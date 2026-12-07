@@ -187,20 +187,10 @@ export async function saveInterpretationAction(form: FormData): Promise<{
   const empty = { ok: false as const, sync: { auto: [] as string[], kept: [] as string[], fail: [] as string[] } };
   const admin = await requireAdmin();
   if (!admin) return empty;
-  const { serializePlainBody, serializeStructuredBody } = await import("@/lib/domain/content");
+  const { serializePlainBody } = await import("@/lib/domain/content");
   const { syncAutoTranslations } = await import("@/lib/domain/sync-translations");
-  const contentType = String(form.get("contentType") ?? "plain");
   const title = String(form.get("title") ?? "");
-  const body =
-    contentType === "structured"
-      ? serializeStructuredBody(
-          [0, 1, 2, 3].map((i) => ({
-            mark: String(form.get(`blockMark${i}`) ?? ""),
-            label: String(form.get(`blockLabel${i}`) ?? ""),
-            text: String(form.get(`blockText${i}`) ?? "")
-          }))
-        )
-      : serializePlainBody(String(form.get("text") ?? ""));
+  const body = serializePlainBody(String(form.get("text") ?? ""));
   const current = await prisma.interpretation.findUnique({ where: { id: String(form.get("id")) } });
   if (!current) return empty;
   await prisma.interpretation.update({
@@ -208,7 +198,7 @@ export async function saveInterpretationAction(form: FormData): Promise<{
     data: {
       title,
       body,
-      contentType,
+      contentType: "plain",
       isDemo: false,
       origin: "manual"
     }
@@ -219,7 +209,7 @@ export async function saveInterpretationAction(form: FormData): Promise<{
     arcanaValue: current.arcanaValue,
     sourceLocale: current.locale,
     title,
-    contentType,
+    contentType: "plain",
     body
   });
   return { ok: true, sync };
