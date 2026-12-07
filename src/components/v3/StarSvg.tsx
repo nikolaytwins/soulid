@@ -229,12 +229,16 @@ export function V2StarSvg(props: Props) {
           e.stopPropagation();
           props.onHoverTip({ kind: "inner", zone: i, slot });
         },
+        onPointerOver: (e: { stopPropagation: () => void }) => {
+          e.stopPropagation();
+          props.onHoverTip({ kind: "inner", zone: i, slot });
+        },
         onPointerLeave: (e: StarPointerLeave) => {
           if (pointerStillOnStar(e)) return;
           props.onHoverTip(null);
         }
       };
-      top.push(h("circle", { key: K(), cx: p[0], cy: p[1], r: 2.2, fill: G, opacity: lo, ...innerEv }));
+      top.push(h("circle", { key: K(), cx: p[0], cy: p[1], r: 2.8, fill: G, opacity: lo, ...innerEv }));
       top.push(
         vis
           ? h(
@@ -255,12 +259,26 @@ export function V2StarSvg(props: Props) {
           : hidden(x, y, v, sz, K())
       );
       innerHits.push(
-        h(
-          "g",
-          { key: K(), ...innerEv },
-          h("circle", { cx: p[0], cy: p[1], r: 11, fill: HIT_FILL, pointerEvents: "all" }),
-          h("circle", { cx: x, cy: y, r: 14, fill: HIT_FILL, pointerEvents: "all" })
-        )
+        h("circle", {
+          key: K(),
+          cx: p[0],
+          cy: p[1],
+          r: 16,
+          fill: HIT_FILL,
+          pointerEvents: "all",
+          ...innerEv
+        })
+      );
+      innerHits.push(
+        h("circle", {
+          key: K(),
+          cx: x,
+          cy: y,
+          r: 18,
+          fill: HIT_FILL,
+          pointerEvents: "all",
+          ...innerEv
+        })
       );
     });
   }
@@ -367,7 +385,7 @@ export function V2StarSvg(props: Props) {
         key: K(),
         cx: p[0],
         cy: p[1],
-        r: 18,
+        r: 10,
         fill: HIT_FILL,
         ...goldEv
       })
@@ -377,7 +395,7 @@ export function V2StarSvg(props: Props) {
         key: K(),
         cx: q[0],
         cy: q[1],
-        r: 20,
+        r: 16,
         fill: HIT_FILL,
         ...goldEv
       })
@@ -551,8 +569,8 @@ export function V2StarSvg(props: Props) {
     );
   });
 
-  el.push(...innerHits);
   el.push(...goldHits);
+  el.push(...innerHits);
 
   return h(
     "svg",

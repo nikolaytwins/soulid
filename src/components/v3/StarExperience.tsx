@@ -64,6 +64,15 @@ function introParagraphs(block: ContentBlock): string[] {
   return contentParagraphs(block);
 }
 
+function sameHoverTip(a: HoverTip | null, b: HoverTip | null) {
+  if (a === b) return true;
+  if (!a || !b || a.kind !== b.kind) return false;
+  if (a.kind === "bridge" && b.kind === "bridge") return a.j === b.j;
+  if (a.kind === "apex" && b.kind === "apex") return a.zone === b.zone;
+  if (a.kind === "inner" && b.kind === "inner") return a.zone === b.zone && a.slot === b.slot;
+  return a.kind === "mission" && b.kind === "mission";
+}
+
 function titleIfNotGeometry(title: string, geometry: string): string {
   const next = title.trim();
   if (!next) return "";
@@ -843,7 +852,7 @@ export function V3StarExperience({
           onHoverTip={(tip) => {
             keepHover();
             if (pinnedTip) return;
-            if (tip) setHoverTip(tip);
+            if (tip) setHoverTip((prev) => (sameHoverTip(prev, tip) ? prev : tip));
           }}
           onTipClick={(tip) => {
             if (!isAdmin) return;
@@ -852,12 +861,12 @@ export function V3StarExperience({
           }}
         />
       </div>
-      <div className="flex w-full shrink-0 flex-col gap-4 lg:w-[340px] lg:max-w-[360px]">
+      <div className="flex w-full shrink-0 flex-col gap-4 lg:w-[400px] lg:max-w-[440px]">
         {numberTip()}
         <button
           type="button"
           onClick={() => scrollTo("decode")}
-          className={`${V3_BTN_RED} relative flex min-h-14 w-full items-center justify-between px-[22px] text-[18px] uppercase tracking-[0.12em]`}
+          className={`${V3_BTN_RED} relative mt-auto flex min-h-14 w-full items-center justify-between px-[22px] text-[18px] uppercase tracking-[0.12em]`}
           style={{ fontFamily: V3_FONT_DISPLAY }}
         >
           {t("v2.readDecode")}
@@ -896,14 +905,19 @@ export function V3StarExperience({
           style={{ background: V3_CARD }}
           arm={52}
         >
-          <div className="relative flex flex-wrap items-center justify-between gap-3 text-xs tracking-[0.06em]" style={{ color: V3_MUTED }}>
-            <Link href={"/"} className="flex items-center gap-2 text-sm no-underline md:hidden" style={{ color: V3_INK }}>
-              <span className="text-[#6B6461]">{t("starPage.dob")}</span>
-              <b>
-                <LtrText>{model.displayDate}</LtrText>
-              </b>
-            </Link>
-            <div className="ms-auto flex flex-wrap gap-[18px]">
+          <div className="relative flex flex-wrap items-end justify-between gap-3">
+            <div className="flex min-w-0 flex-col gap-1">
+              <span className="text-[clamp(36px,4.2vw,56px)] uppercase leading-none tracking-[0.03em]" style={{ fontFamily: V3_FONT_DISPLAY }}>
+                {t("starPage.yourStar")}
+              </span>
+              <Link href={"/"} className="flex items-center gap-2 text-sm no-underline md:hidden" style={{ color: V3_INK }}>
+                <span className="text-[#6B6461]">{t("starPage.dob")}</span>
+                <b>
+                  <LtrText>{model.displayDate}</LtrText>
+                </b>
+              </Link>
+            </div>
+            <div className="flex flex-wrap gap-[18px] text-xs tracking-[0.06em]" style={{ color: V3_MUTED }}>
               <LegendDot fill="rgba(185,147,83,.35)" label={t("v2.openLegend")} />
               <LegendDot solidBorder label={t("v2.readingLegend")} />
               <LegendDot dashed label={t("v2.nextLegend")} />

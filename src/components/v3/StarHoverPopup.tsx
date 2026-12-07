@@ -117,7 +117,7 @@ export function StarHoverPopup({
       className="flex min-h-[200px] w-full min-w-0 flex-1 flex-col"
     >
       <div
-        className={`flex min-h-[200px] flex-1 flex-col gap-2 overflow-y-auto px-4 py-3 xl:max-h-[min(70vh,520px)] ${admin && !editing && !idle ? "cursor-text" : ""}`}
+        className={`flex min-h-[240px] flex-1 flex-col gap-3 overflow-y-auto px-5 py-5 xl:max-h-[min(70vh,560px)] ${admin && !editing && !idle ? "cursor-text" : ""}`}
         style={{
           overscrollBehavior: "contain",
           background: "rgba(255,255,255,.72)",
@@ -184,11 +184,11 @@ export function StarHoverPopup({
         ) : (
           <>
             {heading ? (
-              <span className="text-[22px] leading-tight" style={{ fontFamily: V3_FONT_DISPLAY }}>
+              <span className="text-[clamp(26px,2.4vw,34px)] leading-[1.1]" style={{ fontFamily: V3_FONT_DISPLAY }}>
                 {heading}
               </span>
             ) : admin ? (
-              <span className="text-[15px] leading-tight" style={{ fontFamily: V3_FONT_DISPLAY, color: V3_MUTED }}>
+              <span className="text-[20px] leading-tight" style={{ fontFamily: V3_FONT_DISPLAY, color: V3_MUTED }}>
                 {t("hoverTitlePlaceholder")}
               </span>
             ) : null}
