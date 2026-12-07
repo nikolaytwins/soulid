@@ -49,7 +49,8 @@ export function isInternalHost(host: string | null): boolean {
   return (
     host === "localhost" ||
     host.endsWith(".localhost") ||
-    host.endsWith("twinlabs.ru") ||
+    host === "abbisoulid.com" ||
+    host.endsWith(".abbisoulid.com") ||
     host.endsWith("soulstar.local")
   );
 }

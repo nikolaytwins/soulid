@@ -117,12 +117,11 @@ Mock-оплата: страница «Оплатить / Отклонить». �
 git push origin main
 ```
 
-Пуш в `main` сам выкатывает сборку на оба VPS (GitHub Actions → SSH). Вручную то же самое: `bash scripts/deploy.sh`.
+Пуш в `main` сам выкатывает сборку на прод (GitHub Actions → SSH). Вручную то же самое: `bash scripts/deploy.sh`.
 
 ## Деплой на VPS
 
-Прод: https://abbisoulid.com — `root@2.25.1.73`, каталог `/root/soul-star`, systemd `soul-star`, env `/etc/soul-star.env`.  
-Тест: https://test.twinlabs.ru — `root@178.72.168.156`, тот же каталог/сервис/env.
+Прод: https://abbisoulid.com — `root@2.25.1.73`, каталог `/root/soul-star`, systemd `soul-star`, env `/etc/soul-star.env`.
 
 Сервер забирает код с GitHub (`git fetch origin && git reset --hard origin/main`) и собирает через `scripts/vps-build.sh`. Nginx проксирует на `127.0.0.1:3010`. Webhook-пути:
 

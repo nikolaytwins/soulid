@@ -67,7 +67,7 @@ describe("source labels", () => {
     expect(sourceLabel({ utmSource: "IG", referrer: "https://google.com" })).toBe("ig");
     expect(sourceLabel({ utmSource: null, referrer: "https://www.yandex.ru/search" })).toBe("yandex");
     expect(sourceLabel({ referrer: "https://t.me/soul" })).toBe("telegram");
-    expect(sourceLabel({ referrer: "https://test.twinlabs.ru/" })).toBe("direct");
+    expect(sourceLabel({ referrer: "https://abbisoulid.com/" })).toBe("direct");
     expect(sourceLabel({})).toBe("direct");
   });
 });
