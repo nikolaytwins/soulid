@@ -14,30 +14,38 @@ export function StarHoverPopup({
   at,
   eyebrow,
   value,
+  hint,
   introTitle,
   introParas,
+  hasCustom,
   admin,
   locale,
   slot,
   pinned,
+  startInEdit,
   onPopupEnter,
   onPopupLeave,
   onUnpin,
+  onEditStart,
   onSaved
 }: {
   starBox: HTMLElement | null;
   at: Pt;
   eyebrow: string;
   value: string;
+  hint: string;
   introTitle: string;
   introParas: string[];
+  hasCustom: boolean;
   admin: boolean;
   locale: string;
   slot: { sphere: string; point: string };
   pinned: boolean;
+  startInEdit: boolean;
   onPopupEnter: () => void;
   onPopupLeave: () => void;
   onUnpin: () => void;
+  onEditStart: () => void;
   onSaved: (next: { title: string; paragraphs: string[] }) => void;
 }) {
   const t = useTranslations("points");
@@ -63,22 +71,28 @@ export function StarHoverPopup({
   const [status, setStatus] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const titleShown = introTitle.trim();
-  const bodyShown = introParas.join("\n\n").trim();
-  const rich = Boolean(titleShown || bodyShown || admin);
-  const paraKey = introParas.join("\n\n");
+  const heading = titleShown || eyebrow;
+  const savedBody = introParas.join("\n\n").trim();
+  const bodyShown = savedBody || (hasCustom ? "" : hint.trim());
+  const editText = savedBody || hint.trim();
 
   function startEdit() {
-    setTitle(titleShown || eyebrow);
-    setText(paraKey);
+    if (!admin) return;
+    onEditStart();
+    setTitle(heading);
+    setText(editText);
     setEditing(true);
   }
 
   useEffect(() => {
-    setTitle(introTitle);
-    setText(paraKey);
-    setEditing(false);
+    setTitle(heading);
+    setText(editText);
     setStatus(null);
-  }, [slot.sphere, slot.point, introTitle, paraKey]);
+  }, [slot.sphere, slot.point, heading, editText]);
+
+  useEffect(() => {
+    setEditing(Boolean(admin && startInEdit));
+  }, [slot.sphere, slot.point, admin, startInEdit]);
 
   useLayoutEffect(() => {
     setPos(place());
@@ -105,6 +119,17 @@ export function StarHoverPopup({
     };
   }, [pinned, editing, onUnpin]);
 
+  useEffect(() => {
+    function onScroll(e: Event) {
+      const node = e.target;
+      if (node instanceof Node && boxRef.current?.contains(node)) return;
+      if (editing) return;
+      onUnpin();
+    }
+    window.addEventListener("scroll", onScroll, true);
+    return () => window.removeEventListener("scroll", onScroll, true);
+  }, [editing, onUnpin]);
+
   if (!pos || typeof document === "undefined") return null;
 
   function save() {
@@ -127,28 +152,36 @@ export function StarHoverPopup({
     });
   }
 
-  const width = rich ? "min(380px, calc(100vw - 24px))" : "min(240px, calc(100vw - 24px))";
+  const width = editing || heading || bodyShown ? "min(380px, calc(100vw - 24px))" : "min(260px, calc(100vw - 24px))";
+  const bridge = 22;
 
   return createPortal(
     <div
       ref={boxRef}
-      className="z-[80] flex flex-col gap-1 px-4 py-3 shadow-[0_12px_30px_rgba(90,60,30,.15)]"
+      className="z-[80]"
       style={{
         position: "fixed",
         left: pos.left,
         top: pos.top,
         width,
-        maxHeight: pos.maxH,
-        overflowY: "auto",
-        overscrollBehavior: "contain",
-        background: "rgba(255,255,255,.98)",
-        color: V3_INK,
-        borderTop: `1px solid ${V3_RED}`,
-        transform: pos.below ? "translate(-50%, 16px)" : "translate(-50%, calc(-100% - 16px))",
-        pointerEvents: pinned || editing ? "auto" : "none"
+        maxHeight: pos.maxH + bridge,
+        transform: pos.below ? "translate(-50%, 0)" : "translate(-50%, -100%)",
+        pointerEvents: "auto",
+        paddingTop: pos.below ? bridge : 0,
+        paddingBottom: pos.below ? 0 : bridge
       }}
       onMouseEnter={onPopupEnter}
       onMouseLeave={onPopupLeave}
+    >
+    <div
+      className={`flex max-h-full flex-col gap-1 overflow-y-auto px-4 py-3 shadow-[0_12px_30px_rgba(90,60,30,.15)] ${admin && !editing ? "cursor-text" : ""}`}
+      style={{
+        overscrollBehavior: "contain",
+        background: "rgba(255,255,255,.98)",
+        color: V3_INK,
+        borderTop: `1px solid ${V3_RED}`
+      }}
+      onClick={admin && !editing ? startEdit : undefined}
     >
       {admin ? (
         <span className="shrink-0 text-[11px] leading-snug" style={{ color: V3_MUTED }}>
@@ -201,53 +234,29 @@ export function StarHoverPopup({
             </span>
           ) : null}
         </>
-      ) : rich ? (
+      ) : (
         <>
-          {titleShown ? (
-            <span
-              className={`text-[20px] leading-tight ${admin ? "cursor-text rounded-sm hover:bg-[rgba(185,147,83,.12)]" : ""}`}
-              style={{ fontFamily: V3_FONT_DISPLAY }}
-              onClick={admin ? startEdit : undefined}
-            >
-              {titleShown}
-            </span>
-          ) : admin && eyebrow ? (
-            <span
-              className="cursor-text text-[20px] leading-tight hover:bg-[rgba(185,147,83,.12)]"
-              style={{ fontFamily: V3_FONT_DISPLAY }}
-              onClick={startEdit}
-            >
-              {eyebrow}
+          {heading ? (
+            <span className="text-[20px] leading-tight" style={{ fontFamily: V3_FONT_DISPLAY }}>
+              {heading}
             </span>
           ) : admin ? (
-            <span
-              className="cursor-text text-[15px] leading-tight hover:bg-[rgba(185,147,83,.12)]"
-              style={{ fontFamily: V3_FONT_DISPLAY, color: V3_MUTED }}
-              onClick={startEdit}
-            >
+            <span className="text-[15px] leading-tight" style={{ fontFamily: V3_FONT_DISPLAY, color: V3_MUTED }}>
               {t("hoverTitlePlaceholder")}
             </span>
           ) : null}
+          {value ? (
+            <span className="text-[16px] leading-tight" style={{ fontFamily: V3_FONT_DISPLAY }}>
+              {value}
+            </span>
+          ) : null}
           {bodyShown ? (
-            <span
-              className={`whitespace-pre-line text-[13px] leading-snug ${admin ? "cursor-text rounded-sm hover:bg-[rgba(185,147,83,.12)]" : ""}`}
-              style={{ color: "#3A3532" }}
-              onClick={admin ? startEdit : undefined}
-            >
+            <span className="whitespace-pre-line text-[13px] leading-snug" style={{ color: "#3A3532" }}>
               {bodyShown}
             </span>
           ) : admin ? (
-            <span
-              className="cursor-text whitespace-pre-line text-[13px] leading-snug hover:bg-[rgba(185,147,83,.12)]"
-              style={{ color: V3_MUTED }}
-              onClick={startEdit}
-            >
+            <span className="whitespace-pre-line text-[13px] leading-snug" style={{ color: V3_MUTED }}>
               {t("hoverTextPlaceholder")}
-            </span>
-          ) : null}
-          {!titleShown && !bodyShown && !admin ? (
-            <span className="text-[20px]" style={{ fontFamily: V3_FONT_DISPLAY }}>
-              {value}
             </span>
           ) : null}
           {status ? (
@@ -256,11 +265,8 @@ export function StarHoverPopup({
             </span>
           ) : null}
         </>
-      ) : (
-        <span className="text-[20px]" style={{ fontFamily: V3_FONT_DISPLAY }}>
-          {value}
-        </span>
       )}
+    </div>
     </div>,
     document.body
   );

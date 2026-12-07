@@ -449,7 +449,7 @@ export function V3StarExperience({
     (viewingSphere ? sphereIntros[active as SphereId]?.title : viewingMission ? missionIntro?.title : viewingFatal ? fatalIntro?.title : "") ??
     ""
   ).trim();
-  const partLine = (customPart || (isAdmin ? act.part : "")).trim();
+  const partLine = (customPart || act.part).trim();
   const purposeLine = act.purpose.trim();
   const sectionIntro = viewingFatal ? fatalIntro : null;
   const sectionIntroTitle = sectionIntro?.title.trim() ?? "";
@@ -532,7 +532,7 @@ export function V3StarExperience({
     if (tip.kind === "apex") return sphereIntros[ZONE_TO_SPHERE[tip.zone]] ?? null;
     if (tip.kind === "inner") {
       const sphere = ZONE_TO_SPHERE[tip.zone];
-      return innerIntros[sphere]?.[INNER_SLOTS[tip.slot]] ?? sphereIntros[sphere] ?? null;
+      return innerIntros[sphere]?.[INNER_SLOTS[tip.slot]] ?? null;
     }
     if (tip.kind === "mission") return missionIntro;
     const bridge = BRIDGES[tip.j];
@@ -548,9 +548,11 @@ export function V3StarExperience({
     let at: Pt = [0, 0];
     let eyebrow = "";
     let value = "";
+    let hint = "";
     if (tip.kind === "bridge") {
       at = I[tip.j];
       const ks = ptSpheres(tip.j);
+      const open = ks.some((s) => unlocked.has(s));
       const bridge = BRIDGES[tip.j];
       const ancestral = BRIDGE_KIND[bridge] === "ancestral_program";
       const ctx =
@@ -560,6 +562,17 @@ export function V3StarExperience({
       const fatal = ancestral ? false : ctx ? sphereSlotKind(ctx, pointKey) === "fatal_error" : tip.j === 2;
       eyebrow = (fatal ? t("points.fatal") : t("points.ancestral")).toUpperCase();
       value = t("points.arcana", { arcana, value: model.star.bridges[bridge].value });
+      hint = ancestral
+        ? model.ancestralUnlocked
+          ? t("points.clickReadAncestral")
+          : t("points.opensPaid")
+        : fatal
+          ? model.fatalUnlocked
+            ? t("points.clickReadFatal")
+            : t("points.opensPaid")
+          : open && ctx
+            ? t("points.clickRead", { name: model.spheres[ctx].name })
+            : t("points.opensWith", { name: model.spheres[ks[0]].name });
     } else if (tip.kind === "apex") {
       const sphere = ZONE_TO_SPHERE[tip.zone];
       const copy = model.spheres[sphere];
@@ -567,9 +580,11 @@ export function V3StarExperience({
       if (sphere === "spirituality") {
         eyebrow = t("points.birthMonth").toUpperCase();
         value = t("points.arcana", { arcana, value: model.star.core.spirituality.value });
+        hint = copy.purpose.trim() || copy.name;
       } else {
         eyebrow = (copy.part || t("points.sphereEyebrow")).toUpperCase();
         value = copy.name;
+        hint = copy.purpose.trim() || t("points.clickRead", { name: copy.name });
       }
     } else if (tip.kind === "inner") {
       const sphere = ZONE_TO_SPHERE[tip.zone];
@@ -578,27 +593,35 @@ export function V3StarExperience({
       const n = model.star.spheres[sphere][INNER_SLOTS[tip.slot]].value;
       eyebrow = t("points.inner", { arcana }).toUpperCase();
       value = open ? t("points.arcana", { arcana, value: n }) : t("points.hidden");
+      hint = open
+        ? t("points.clickRead", { name: model.spheres[sphere].name })
+        : t("points.opensWith", { name: model.spheres[sphere].name });
     } else {
       at = [0, 0];
       eyebrow = t("points.soul").toUpperCase();
       value = missionOpen ? t("points.arcana", { arcana, value: model.star.core.soulMission.value }) : t("points.hidden");
+      hint = missionOpen ? t("points.clickRead", { name: t("points.soul") }) : t("offer.missionLocked");
     }
     const intro = introForTip(tip);
     const introTitle = intro?.title.trim() ?? "";
     const introParas = intro ? introParagraphs(intro) : [];
     const slot = hoverSlotForTip(tip);
+    const hasCustom = Boolean(introOverrides[`${slot.sphere}:${slot.point}`]) || Boolean(introTitle || introParas.length);
     return (
       <StarHoverPopup
         starBox={starBoxRef.current}
         at={at}
         eyebrow={eyebrow}
         value={value}
+        hint={hint}
         introTitle={introTitle}
         introParas={introParas}
+        hasCustom={hasCustom}
         admin={isAdmin}
         locale={model.locale}
         slot={slot}
         pinned={Boolean(pinnedTip)}
+        startInEdit={isAdmin && Boolean(pinnedTip)}
         onPopupEnter={() => {
           overPopupRef.current = true;
           if (hoverClearRef.current) {
@@ -609,11 +632,18 @@ export function V3StarExperience({
         onPopupLeave={() => {
           overPopupRef.current = false;
           if (pinnedTip) return;
-          hoverClearRef.current = window.setTimeout(() => setHoverTip(null), 180);
+          hoverClearRef.current = window.setTimeout(() => {
+            if (!overPopupRef.current && !pinnedTip) setHoverTip(null);
+          }, 280);
         }}
         onUnpin={() => {
+          overPopupRef.current = false;
           setPinnedTip(null);
           setHoverTip(null);
+        }}
+        onEditStart={() => {
+          const current = pinnedTip ?? hoverTip;
+          if (current) setPinnedTip(current);
         }}
         onSaved={(next) => {
           setIntroOverrides((prev) => ({ ...prev, [`${slot.sphere}:${slot.point}`]: next }));
@@ -831,7 +861,7 @@ export function V3StarExperience({
           hoverClearRef.current = window.setTimeout(() => {
             if (hoverGenRef.current !== gen) return;
             if (!overPopupRef.current) setHoverTip(null);
-          }, 220);
+          }, 360);
         }}
         onTipClick={(tip) => {
           if (!isAdmin) return;
@@ -1172,21 +1202,13 @@ export function V3StarExperience({
                   </div>
                 </div>
                 <div className="relative z-[1] flex min-w-0 flex-col items-start justify-center gap-4 lg:flex-[1_1_300px]">
-                  {viewingMission || viewingAncestral || viewingFatal ? (
-                    partLine ? (
-                      <span className="text-xs tracking-[0.2em]" style={{ color: V3_RED }}>
-                        {partLine.toUpperCase()}
-                      </span>
-                    ) : viewingMission ? (
-                      <span className="text-xs tracking-[0.2em]" style={{ color: V3_RED }}>
-                        {t("offer.center")}
-                      </span>
-                    ) : null
-                  ) : (
-                    <span className="text-xs tracking-[0.2em]" style={{ color: V3_RED }}>
-                      {`${t("v2.sphereOf", { n: model.order.indexOf(active) + 1 })}${partLine ? ` · ${partLine.toUpperCase()}` : ""}`}
-                    </span>
-                  )}
+                  <span className="text-xs tracking-[0.2em]" style={{ color: V3_RED }}>
+                    {viewingMission
+                      ? t("offer.center")
+                      : viewingAncestral || viewingFatal
+                        ? partLine.toUpperCase()
+                        : `${t("v2.sphereOf", { n: model.order.indexOf(active) + 1 })}${partLine ? ` · ${partLine.toUpperCase()}` : ""}`}
+                  </span>
                   <span
                     className="text-[clamp(40px,4.4vw,62px)] uppercase leading-none tracking-[0.03em]"
                     style={{ fontFamily: V3_FONT_DISPLAY }}

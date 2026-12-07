@@ -125,6 +125,7 @@ export function V2StarSvg(props: Props) {
   const el: ReactNode[] = [];
   const top: ReactNode[] = [];
   const innerHits: ReactNode[] = [];
+  const goldHits: ReactNode[] = [];
   let n = 0;
   const K = () => `k${n++}`;
 
@@ -232,7 +233,7 @@ export function V2StarSvg(props: Props) {
           props.onHoverTip(null);
         }
       };
-      top.push(h("circle", { key: K(), cx: p[0], cy: p[1], r: 1.5, fill: G, opacity: lo, ...NP }));
+      top.push(h("circle", { key: K(), cx: p[0], cy: p[1], r: 1.5, fill: G, opacity: lo, ...innerEv }));
       top.push(
         vis
           ? h(
@@ -246,7 +247,7 @@ export function V2StarSvg(props: Props) {
                 fontSize: sz,
                 fill: INK,
                 fontFamily: F,
-                ...NP
+                ...innerEv
               },
               v
             )
@@ -329,23 +330,6 @@ export function V2StarSvg(props: Props) {
     );
     const q = polar(INNER_ANGLES[j], 51);
     const sz = 11 * (mobile ? 1.1 : 1);
-    el.push(
-      h(
-        "text",
-        {
-          key: K(),
-          x: q[0],
-          y: q[1],
-          textAnchor: "middle",
-          dominantBaseline: "central",
-          fontSize: sz,
-          fill: R,
-          fontFamily: F,
-          ...NP
-        },
-        innerValues[j]
-      )
-    );
     const goldEv = {
       style: { cursor: "pointer" as const },
       onClick: () => {
@@ -363,6 +347,23 @@ export function V2StarSvg(props: Props) {
       }
     };
     el.push(
+      h(
+        "text",
+        {
+          key: K(),
+          x: q[0],
+          y: q[1],
+          textAnchor: "middle",
+          dominantBaseline: "central",
+          fontSize: sz,
+          fill: R,
+          fontFamily: F,
+          ...goldEv
+        },
+        innerValues[j]
+      )
+    );
+    goldHits.push(
       h("circle", {
         key: K(),
         cx: p[0],
@@ -372,7 +373,7 @@ export function V2StarSvg(props: Props) {
         ...goldEv
       })
     );
-    el.push(
+    goldHits.push(
       h("circle", {
         key: K(),
         cx: q[0],
@@ -384,7 +385,7 @@ export function V2StarSvg(props: Props) {
     );
   });
 
-  el.push(
+  goldHits.push(
     h("circle", {
       key: K(),
       r: 18,
@@ -414,7 +415,16 @@ export function V2StarSvg(props: Props) {
           fontSize: 24,
           fill: R,
           fontFamily: F,
-          ...NP
+          style: { cursor: "pointer", pointerEvents: "auto" },
+          onClick: () => {
+            props.onTipClick?.({ kind: "mission" });
+            props.onMission();
+          },
+          onPointerEnter: () => props.onHoverTip({ kind: "mission" }),
+          onPointerLeave: (e: StarPointerLeave) => {
+            if (pointerStillOnStar(e)) return;
+            props.onHoverTip(null);
+          }
         },
         props.star.core.soulMission.value
       )
@@ -543,6 +553,7 @@ export function V2StarSvg(props: Props) {
   });
 
   el.push(...innerHits);
+  el.push(...goldHits);
 
   return h(
     "svg",
