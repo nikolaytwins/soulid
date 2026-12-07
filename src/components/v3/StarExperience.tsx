@@ -655,23 +655,6 @@ export function V3StarExperience({
     );
   }
 
-  const chipBase: React.CSSProperties = {
-    width: 48,
-    height: 48,
-    borderRadius: "50%",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    fontFamily: V3_FONT_DISPLAY,
-    fontWeight: 400,
-    boxSizing: "border-box",
-    padding: 0,
-    fontSize: 22,
-    lineHeight: 1,
-    cursor: "default",
-    border: "none"
-  };
-
   const seq = (target: SphereId | null) => {
     const base: React.CSSProperties = {
       fontSize: 12,
@@ -826,14 +809,14 @@ export function V3StarExperience({
 
   const starBlock = (
     <div
-      className="flex w-full flex-col items-center gap-5 xl:flex-row xl:items-start xl:justify-center"
+      className="flex w-full flex-col gap-5 lg:flex-row lg:items-stretch"
       onMouseEnter={keepHover}
       onMouseLeave={() => {
         if (pinnedTip) return;
         clearHoverSoon();
       }}
     >
-      <div className="star-ltr relative w-full min-w-0 max-w-[640px] flex-1" dir="ltr">
+      <div className="star-ltr relative min-w-0 w-full flex-1" dir="ltr">
         <V2StarSvg
           star={model.star}
           mobile
@@ -869,7 +852,20 @@ export function V3StarExperience({
           }}
         />
       </div>
-      {numberTip()}
+      <div className="flex w-full shrink-0 flex-col gap-4 lg:w-[340px] lg:max-w-[360px]">
+        {numberTip()}
+        <button
+          type="button"
+          onClick={() => scrollTo("decode")}
+          className={`${V3_BTN_RED} relative flex min-h-14 w-full items-center justify-between px-[22px] text-[18px] uppercase tracking-[0.12em]`}
+          style={{ fontFamily: V3_FONT_DISPLAY }}
+        >
+          {t("v2.readDecode")}
+          <span aria-hidden className="text-xl">
+            ↓
+          </span>
+        </button>
+      </div>
     </div>
   );
 
@@ -895,156 +891,26 @@ export function V3StarExperience({
       </div>
 
       <div className="mx-auto flex max-w-[1360px] flex-col gap-4 px-[clamp(16px,3vw,40px)] pt-1 pb-[max(6rem,env(safe-area-inset-bottom))]">
-        <div className="flex flex-row-reverse flex-wrap gap-4">
-          <CornerFrame
-            className="flex min-w-0 flex-[1.3_1_520px] flex-col gap-3 overflow-visible p-[clamp(24px,3vw,44px)]"
-            style={{ background: V3_CARD }}
-            arm={52}
-          >
-            <div className="relative flex flex-wrap items-start justify-end gap-4 text-xs tracking-[0.06em]" style={{ color: V3_MUTED }}>
-              <div className="flex flex-wrap gap-[18px]">
-                <LegendDot fill="rgba(185,147,83,.35)" label={t("v2.openLegend")} />
-                <LegendDot solidBorder label={t("v2.readingLegend")} />
-                <LegendDot dashed label={t("v2.nextLegend")} />
-              </div>
+        <CornerFrame
+          className="flex w-full min-w-0 flex-col gap-3 overflow-visible p-[clamp(16px,2vw,28px)]"
+          style={{ background: V3_CARD }}
+          arm={52}
+        >
+          <div className="relative flex flex-wrap items-center justify-between gap-3 text-xs tracking-[0.06em]" style={{ color: V3_MUTED }}>
+            <Link href={"/"} className="flex items-center gap-2 text-sm no-underline md:hidden" style={{ color: V3_INK }}>
+              <span className="text-[#6B6461]">{t("starPage.dob")}</span>
+              <b>
+                <LtrText>{model.displayDate}</LtrText>
+              </b>
+            </Link>
+            <div className="ms-auto flex flex-wrap gap-[18px]">
+              <LegendDot fill="rgba(185,147,83,.35)" label={t("v2.openLegend")} />
+              <LegendDot solidBorder label={t("v2.readingLegend")} />
+              <LegendDot dashed label={t("v2.nextLegend")} />
             </div>
-            <div className="relative w-full">{starBlock}</div>
-          </CornerFrame>
-
-          <div className="flex min-w-0 flex-[1_1_380px] flex-col gap-4">
-            <div className="flex flex-col gap-2.5 px-1 pt-2">
-              <span className="text-xs uppercase tracking-[0.2em]" style={{ color: V3_RED }}>{t("starPage.eyebrow")}</span>
-              <span className="text-balance text-[clamp(34px,4vw,54px)] uppercase leading-[1.02] tracking-[0.02em]" style={{ fontFamily: V3_FONT_DISPLAY }}>
-                {t("v3.starTitle")}
-              </span>
-              <span className="max-w-[440px] text-[15px] leading-[1.7]" style={{ color: "#3A3532" }}>
-                {t("v3.starLead")}
-              </span>
-              <Link href={"/"} className="flex items-center gap-2 text-sm no-underline md:hidden" style={{ color: V3_INK }}>
-                <span className="text-[#6B6461]">{t("starPage.dob")}</span>
-                <b>
-                  <LtrText>{model.displayDate}</LtrText>
-                </b>
-              </Link>
-            </div>
-            <CornerFrame
-              className="relative flex flex-1 flex-col gap-5 overflow-visible p-[clamp(24px,2.6vw,36px)]"
-              style={{ background: V3_CARD }}
-              arm={55}
-            >
-              <div className="relative flex items-center justify-between gap-3">
-                <span className="text-xs tracking-[0.2em]" style={{ color: V3_RED }}>
-                  {viewingMission
-                    ? t("offer.center")
-                    : viewingAncestral
-                      ? t("starPage.ancestralPrograms")
-                      : viewingFatal
-                        ? t("starPage.fatalError")
-                        : t("v2.sphereOf", { n: model.order.indexOf(active) + 1 })}
-                </span>
-                <span className="flex h-[52px] w-[52px] items-center justify-center">
-                  <V2MiniStar
-                    zones={viewingMission ? [] : viewingAncestral ? [0, 1, 3, 4] : viewingFatal ? [2] : [act.zone]}
-                    size={24}
-                    center={viewingMission}
-                  />
-                </span>
-              </div>
-              <div className="relative flex flex-col gap-3">
-                <span className="text-[clamp(36px,3.6vw,50px)] uppercase leading-none tracking-[0.03em]" style={{ fontFamily: V3_FONT_DISPLAY }}>{act.name}</span>
-                {purposeLine ? (
-                  <span className="text-[15px] leading-[1.7] text-pretty" style={{ color: "#3A3532" }}>{purposeLine}</span>
-                ) : null}
-                {sectionIntro && (showSectionIntroTitle || sectionIntroParas.length > 0) ? (
-                  <div className="flex flex-col gap-2 border-t border-[rgba(185,147,83,.35)] pt-3">
-                    {showSectionIntroTitle ? (
-                      <span className="text-[18px] leading-tight" style={{ fontFamily: V3_FONT_DISPLAY }}>
-                        {sectionIntroTitle}
-                      </span>
-                    ) : null}
-                    {sectionIntroParas.length ? (
-                      <span className="whitespace-pre-line text-[15px] leading-[1.7] text-pretty" style={{ color: "#3A3532" }}>
-                        {sectionIntroParas.join("\n\n")}
-                      </span>
-                    ) : null}
-                  </div>
-                ) : null}
-              </div>
-              {activeOpen ? (
-                <div className="relative flex flex-col gap-3">
-                  <span className="text-xs uppercase tracking-[0.14em]" style={{ color: V3_MUTED }}>
-                    {t("starPage.yourNumbers")}
-                  </span>
-                  <div className="flex flex-wrap gap-2">
-                    {arcs.map((ar, i) => {
-                      const style: React.CSSProperties =
-                        i === 0
-                          ? { ...chipBase, background: V3_RED, color: "#FFFFFF", fontSize: 24 }
-                          : i < 3
-                            ? {
-                                ...chipBase,
-                                background: "rgba(255,255,255,.7)",
-                                color: V3_RED,
-                                border: `1.5px solid ${V3_GOLD}`,
-                                cursor: "pointer"
-                              }
-                            : {
-                                ...chipBase,
-                                background: "transparent",
-                                color: V3_INK,
-                                border: "1px solid rgba(185,147,83,.55)"
-                              };
-                      return (
-                        <button
-                          key={ar.id}
-                          type="button"
-                          title={ar.role}
-                          style={style}
-                          onClick={() => {
-                            if (viewingAncestral && isAncestralBridgeId(ar.point)) {
-                              const j = BRIDGES.indexOf(ar.point);
-                              if (j >= 0) onPoint(j);
-                              return;
-                            }
-                            if (viewingFatal && isFatalBridgeId(ar.point)) {
-                              const j = (BRIDGES as readonly string[]).indexOf(ar.point);
-                              if (j >= 0) onPoint(j);
-                              return;
-                            }
-                            if (
-                              viewingSphere &&
-                              !sharesApexReadings(active) &&
-                              (ar.point === "leftBase" || ar.point === "rightBase")
-                            ) {
-                              const bridge = model.star.spheres[active][ar.point].id;
-                              const j = (BRIDGES as readonly string[]).indexOf(bridge);
-                              if (j >= 0) onPoint(j);
-                              return;
-                            }
-                            scrollTo(ar.id);
-                          }}
-                        >
-                          {ar.value}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              ) : null}
-              <button
-                type="button"
-                onClick={() => scrollTo("decode")}
-                className={`${V3_BTN_RED} relative flex min-h-14 w-full items-center justify-between px-[22px] text-[18px] uppercase tracking-[0.12em]`}
-                style={{ fontFamily: V3_FONT_DISPLAY }}
-              >
-                {t("v2.readDecode")}
-                <span aria-hidden className="text-xl">
-                  ↓
-                </span>
-              </button>
-            </CornerFrame>
           </div>
-        </div>
+          <div className="relative w-full">{starBlock}</div>
+        </CornerFrame>
 
         <section id="decode" className="flex flex-col gap-6 pt-10 lg:gap-6 lg:pt-14">
           <div className="flex flex-wrap items-end justify-between gap-4">

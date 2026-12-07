@@ -114,7 +114,7 @@ export function StarHoverPopup({
   return (
     <aside
       ref={boxRef}
-      className="flex min-h-[200px] w-full min-w-0 flex-1 flex-col xl:max-w-[360px] xl:flex-none xl:basis-[320px]"
+      className="flex min-h-[200px] w-full min-w-0 flex-1 flex-col"
     >
       <div
         className={`flex min-h-[200px] flex-1 flex-col gap-2 overflow-y-auto px-4 py-3 xl:max-h-[min(70vh,520px)] ${admin && !editing && !idle ? "cursor-text" : ""}`}
