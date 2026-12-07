@@ -114,10 +114,10 @@ export function StarHoverPopup({
   return (
     <aside
       ref={boxRef}
-      className="flex min-h-[200px] w-full min-w-0 flex-1 flex-col"
+      className="flex w-full min-w-0 flex-col"
     >
       <div
-        className={`flex min-h-[240px] flex-1 flex-col gap-3 overflow-y-auto px-5 py-5 xl:max-h-[min(70vh,560px)] ${admin && !editing && !idle ? "cursor-text" : ""}`}
+        className={`flex max-h-[min(42vh,380px)] flex-col gap-3 overflow-y-auto px-5 py-5 ${admin && !editing && !idle ? "cursor-text" : ""}`}
         style={{
           overscrollBehavior: "contain",
           background: "rgba(255,255,255,.72)",
@@ -137,6 +137,11 @@ export function StarHoverPopup({
           </span>
         ) : editing && admin ? (
           <>
+            {value ? (
+              <span className="text-[13px] uppercase tracking-[0.16em]" style={{ color: V3_RED, fontFamily: V3_FONT_DISPLAY }}>
+                {value}
+              </span>
+            ) : null}
             <input
               value={title}
               onChange={(e) => setTitle(e.target.value)}
@@ -183,6 +188,11 @@ export function StarHoverPopup({
           </>
         ) : (
           <>
+            {value ? (
+              <span className="text-[13px] uppercase tracking-[0.16em]" style={{ color: V3_RED, fontFamily: V3_FONT_DISPLAY }}>
+                {value}
+              </span>
+            ) : null}
             {heading ? (
               <span className="text-[clamp(26px,2.4vw,34px)] leading-[1.1]" style={{ fontFamily: V3_FONT_DISPLAY }}>
                 {heading}
@@ -190,11 +200,6 @@ export function StarHoverPopup({
             ) : admin ? (
               <span className="text-[20px] leading-tight" style={{ fontFamily: V3_FONT_DISPLAY, color: V3_MUTED }}>
                 {t("hoverTitlePlaceholder")}
-              </span>
-            ) : null}
-            {value && value.trim().toUpperCase() !== heading.trim().toUpperCase() ? (
-              <span className="text-[16px] leading-tight" style={{ fontFamily: V3_FONT_DISPLAY }}>
-                {value}
               </span>
             ) : null}
             {bodyShown ? (

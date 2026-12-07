@@ -610,13 +610,13 @@ export function V3StarExperience({
       const open = unlocked.has(sphere);
       const n = model.star.spheres[sphere][INNER_SLOTS[tip.slot]].value;
       eyebrow = displayName(sphere, model.spheres[sphere].name);
-      value = open ? t("points.arcana", { arcana, value: n }) : t("points.hidden");
+      value = t("points.arcana", { arcana, value: n });
       hint = open
         ? t("points.clickRead", { name: model.spheres[sphere].name })
         : t("points.opensWith", { name: model.spheres[sphere].name });
     } else if (tip?.kind === "mission") {
       eyebrow = displayName("soulMission", t("points.soul"));
-      value = missionOpen ? t("points.arcana", { arcana, value: model.star.core.soulMission.value }) : t("points.hidden");
+      value = t("points.arcana", { arcana, value: model.star.core.soulMission.value });
       hint = missionOpen ? t("points.clickRead", { name: t("points.soul") }) : t("offer.missionLocked");
     }
     const intro = tip ? introForTip(tip) : null;
@@ -818,7 +818,7 @@ export function V3StarExperience({
 
   const starBlock = (
     <div
-      className="flex w-full flex-col gap-5 lg:flex-row lg:items-stretch"
+      className="flex w-full flex-col gap-5 lg:flex-row lg:items-start"
       onMouseEnter={keepHover}
       onMouseLeave={() => {
         if (pinnedTip) return;
@@ -866,7 +866,7 @@ export function V3StarExperience({
         <button
           type="button"
           onClick={() => scrollTo("decode")}
-          className={`${V3_BTN_RED} relative mt-auto flex min-h-14 w-full items-center justify-between px-[22px] text-[18px] uppercase tracking-[0.12em]`}
+          className={`${V3_BTN_RED} relative flex min-h-14 w-full items-center justify-between px-[22px] text-[18px] uppercase tracking-[0.12em]`}
           style={{ fontFamily: V3_FONT_DISPLAY }}
         >
           {t("v2.readDecode")}
