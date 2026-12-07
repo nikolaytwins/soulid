@@ -45,6 +45,16 @@ const F = "Forum, serif";
 const HIT_FILL = "rgba(255,255,255,0.001)";
 const HIT_PE = { cursor: "pointer" as const, pointerEvents: "all" as const };
 
+function tipOn(tip: HoverTip | null, kind: HoverTip["kind"], extra?: Partial<HoverTip>) {
+  if (!tip || tip.kind !== kind) return false;
+  if (kind === "inner" && extra && "zone" in extra && "slot" in extra) {
+    return tip.kind === "inner" && tip.zone === extra.zone && tip.slot === extra.slot;
+  }
+  if (kind === "apex" && extra && "zone" in extra) return tip.kind === "apex" && tip.zone === extra.zone;
+  if (kind === "bridge" && extra && "j" in extra) return tip.kind === "bridge" && tip.j === extra.j;
+  return kind === "mission";
+}
+
 function sphereLabelLines(name: string): string[] {
   const words = name
     .toUpperCase()
@@ -233,12 +243,29 @@ export function V2StarSvg(props: Props) {
           e.stopPropagation();
           props.onHoverTip({ kind: "inner", zone: i, slot });
         },
+        onPointerUp: (e: { stopPropagation: () => void }) => {
+          e.stopPropagation();
+          props.onTipClick?.({ kind: "inner", zone: i, slot });
+        },
         onPointerLeave: (e: StarPointerLeave) => {
           if (pointerStillOnStar(e)) return;
           props.onHoverTip(null);
         }
       };
-      top.push(h("circle", { key: K(), cx: p[0], cy: p[1], r: 2.8, fill: G, opacity: lo, ...innerEv }));
+      const innerOn = tipOn(props.hoverTip, "inner", { kind: "inner", zone: i, slot });
+      top.push(
+        h("circle", {
+          key: K(),
+          cx: p[0],
+          cy: p[1],
+          r: innerOn ? 3.8 : 2.8,
+          fill: innerOn ? R : G,
+          stroke: innerOn ? "#FFFFFF" : "none",
+          strokeWidth: 0.8,
+          opacity: lo,
+          ...innerEv
+        })
+      );
       top.push(
         vis
           ? h(
@@ -249,8 +276,8 @@ export function V2StarSvg(props: Props) {
                 y,
                 textAnchor: "middle",
                 dominantBaseline: "central",
-                fontSize: sz,
-                fill: INK,
+                fontSize: innerOn ? sz * 1.12 : sz,
+                fill: innerOn ? R : INK,
                 fontFamily: F,
                 ...innerEv
               },
@@ -335,7 +362,7 @@ export function V2StarSvg(props: Props) {
     const bridge = (["p23", "p34", "p45", "p51", "p12"] as const)[j];
     const spheres = props.star.bridges[bridge].spheres;
     const inA = props.activeSphere ? spheres.includes(props.activeSphere) : false;
-    const hl = props.hoverPt === j || props.selectedPt === j;
+    const hl = tipOn(props.hoverTip, "bridge", { kind: "bridge", j }) || props.hoverPt === j || props.selectedPt === j;
     const fatal = j === 2;
     const r = hl ? 3.2 : inA ? 2.8 : 2.2;
     const fill = hl ? R : G;
@@ -346,7 +373,7 @@ export function V2StarSvg(props: Props) {
         : h("circle", { key: K(), ...common, cx: p[0], cy: p[1], r })
     );
     const q = polar(INNER_ANGLES[j], 51);
-    const sz = 11 * (mobile ? 1.1 : 1);
+    const sz = (hl ? 12.5 : 11) * (mobile ? 1.1 : 1);
     const goldEv = {
       style: HIT_PE,
       onClick: () => {
@@ -356,6 +383,9 @@ export function V2StarSvg(props: Props) {
       onPointerEnter: () => {
         props.onHoverPt(j);
         props.onHoverTip({ kind: "bridge", j });
+      },
+      onPointerUp: () => {
+        props.onTipClick?.({ kind: "bridge", j });
       },
       onPointerLeave: (e: StarPointerLeave) => {
         if (pointerStillOnStar(e)) return;
@@ -413,6 +443,7 @@ export function V2StarSvg(props: Props) {
         props.onMission();
       },
       onPointerEnter: () => props.onHoverTip({ kind: "mission" }),
+      onPointerUp: () => props.onTipClick?.({ kind: "mission" }),
       onPointerLeave: (e: StarPointerLeave) => {
         if (pointerStillOnStar(e)) return;
         props.onHoverTip(null);
@@ -429,7 +460,7 @@ export function V2StarSvg(props: Props) {
           y: 1,
           textAnchor: "middle",
           dominantBaseline: "central",
-          fontSize: 24,
+          fontSize: tipOn(props.hoverTip, "mission") ? 28 : 24,
           fill: R,
           fontFamily: F,
           style: HIT_PE,
@@ -498,6 +529,9 @@ export function V2StarSvg(props: Props) {
         props.onHoverZone(i);
         props.onHoverTip({ kind: "apex", zone: i });
       },
+      onPointerUp: () => {
+        props.onTipClick?.({ kind: "apex", zone: i });
+      },
       onPointerLeave: (e: StarPointerLeave) => {
         if (pointerStillOnStar(e)) return;
         props.onHoverZone(null);
@@ -506,13 +540,16 @@ export function V2StarSvg(props: Props) {
       style: HIT_PE
     };
 
+    const apexOn = tipOn(props.hoverTip, "apex", { kind: "apex", zone: i });
     el.push(
       h("circle", {
         key: K(),
         cx: p[0],
         cy: p[1],
-        r: st === "active" ? 3.8 : 3.3,
-        fill: st === "active" ? R : G,
+        r: apexOn ? 4.6 : st === "active" ? 3.8 : 3.3,
+        fill: apexOn || st === "active" ? R : G,
+        stroke: apexOn ? "#FFFFFF" : "none",
+        strokeWidth: 0.8,
         ...NP
       })
     );
@@ -530,7 +567,7 @@ export function V2StarSvg(props: Props) {
             y: q[1],
             textAnchor: "middle",
             dominantBaseline: "central",
-            fontSize: nsz,
+            fontSize: apexOn ? nsz * 1.12 : nsz,
             fill: R,
             fontFamily: F,
             ...apexEv
@@ -557,7 +594,7 @@ export function V2StarSvg(props: Props) {
           dominantBaseline: "central",
           fontSize: 6.1 * fs,
           letterSpacing: lines.length > 1 ? 0.3 : 0.7,
-          fill: st === "active" ? R : INK,
+          fill: apexOn || st === "active" ? R : INK,
           opacity: st === "locked" ? 0.45 : 1,
           fontFamily: F,
           ...apexEv
@@ -576,7 +613,7 @@ export function V2StarSvg(props: Props) {
     "svg",
     {
       viewBox: "-172 -170 344 328",
-      style: { width: "100%", display: "block", overflow: "visible" },
+      style: { width: "100%", display: "block", overflow: "visible", touchAction: "manipulation" },
       dir: "ltr"
     },
     el

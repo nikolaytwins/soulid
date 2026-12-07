@@ -132,7 +132,7 @@ export function V3StarExperience({
   const [needsPassword, setNeedsPassword] = useState(false);
   const [pendingSku, setPendingSku] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
-  const [hoverOk, setHoverOk] = useState(true);
+  const [hoverOk, setHoverOk] = useState(false);
   const isAdmin = user?.role === "admin";
   const [pinnedTip, setPinnedTip] = useState<HoverTip | null>(null);
   const [introOverrides, setIntroOverrides] = useState<Record<string, { title: string; paragraphs: string[] }>>({});
@@ -221,15 +221,17 @@ export function V3StarExperience({
     setPanel(null);
     setWhy(false);
     setHoverPt(null);
-    setHoverTip(null);
     trackClient("sphere_viewed", { profileId: model.profileId, payload: { sphere: k } });
   }
 
   function onMission() {
     setWhy(false);
     setHoverPt(null);
-    setHoverTip(null);
     trackClient("sphere_viewed", { profileId: model.profileId, payload: { sphere: "soulMission" } });
+    if (!hoverOk) {
+      setActive("soulMission");
+      return;
+    }
     if (missionOpen) {
       setActive("soulMission");
       setPanel(null);
@@ -254,6 +256,11 @@ export function V3StarExperience({
 
   function onPoint(j: number) {
     const bridge = BRIDGES[j];
+    if (!hoverOk) {
+      if (BRIDGE_KIND[bridge] === "fatal_error") setActive("fatalError");
+      else if (BRIDGE_KIND[bridge] === "ancestral_program") setActive("ancestralPrograms");
+      return;
+    }
     if (isAdmin) {
       if (BRIDGE_KIND[bridge] === "fatal_error") setActive("fatalError");
       else if (BRIDGE_KIND[bridge] === "ancestral_program") setActive("ancestralPrograms");
@@ -567,7 +574,7 @@ export function V3StarExperience({
 
   function numberTip(): React.ReactNode {
     const tip = pinnedTip ?? hoverTip;
-    const hideVisitor = Boolean(panel && !isAdmin);
+    const hideVisitor = Boolean(panel && !isAdmin && !pinnedTip);
     const idle = !tip || hideVisitor;
     let eyebrow = "";
     let value = "";
@@ -822,10 +829,11 @@ export function V3StarExperience({
       onMouseEnter={keepHover}
       onMouseLeave={() => {
         if (pinnedTip) return;
+        if (!hoverOk) return;
         clearHoverSoon();
       }}
     >
-      <div className="star-ltr relative min-w-0 w-full flex-1" dir="ltr">
+      <div className="star-ltr relative min-w-0 w-full flex-1 origin-top max-md:scale-[1.14] max-md:w-[114%] max-md:-mx-[7%]" dir="ltr">
         <V2StarSvg
           star={model.star}
           mobile
@@ -855,13 +863,17 @@ export function V3StarExperience({
             if (tip) setHoverTip((prev) => (sameHoverTip(prev, tip) ? prev : tip));
           }}
           onTipClick={(tip) => {
-            if (!isAdmin) return;
-            setPinnedTip(tip);
             setHoverTip(tip);
+            if (isAdmin || !hoverOk) setPinnedTip(tip);
+            if (!hoverOk) {
+              requestAnimationFrame(() => {
+                document.getElementById("star-side-card")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+              });
+            }
           }}
         />
       </div>
-      <div className="flex w-full shrink-0 flex-col gap-4 lg:w-[400px] lg:max-w-[440px]">
+      <div id="star-side-card" className="flex w-full shrink-0 flex-col gap-4 lg:w-[400px] lg:max-w-[440px]">
         {numberTip()}
         <button
           type="button"
@@ -899,9 +911,9 @@ export function V3StarExperience({
         <V3UserCluster locale={model.locale} user={user} stars={stars} />
       </div>
 
-      <div className="mx-auto flex max-w-[1360px] flex-col gap-4 px-[clamp(16px,3vw,40px)] pt-1 pb-[max(6rem,env(safe-area-inset-bottom))]">
+      <div className="mx-auto flex max-w-[1360px] flex-col gap-4 px-[clamp(8px,3vw,40px)] pt-1 pb-[max(6rem,env(safe-area-inset-bottom))]">
         <CornerFrame
-          className="flex w-full min-w-0 flex-col gap-3 overflow-visible p-[clamp(16px,2vw,28px)]"
+          className="flex w-full min-w-0 flex-col gap-3 overflow-visible p-2 sm:p-[clamp(16px,2vw,28px)]"
           style={{ background: V3_CARD }}
           arm={52}
         >
