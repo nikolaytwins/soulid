@@ -537,6 +537,7 @@
     "contentPointTriLeft": "الزاوية اليسرى",
     "contentPointTriRight": "الزاوية اليمنى",
     "contentAutoNote": "الحفظ بلغة واحدة يترجم الباقي تلقائياً. اللغة التي عدّلتها يدوياً تُترك كما هي — التعديل اليدوي له الأولوية.",
+    "contentTemplateBadge": "نص قالب — لا يظهر على الموقع، استبدله بنصك",
     "contentOriginDemo": "مسودة",
     "contentOriginAuto": "ترجمة تلقائية",
     "contentOriginManual": "تعديل يدوي",

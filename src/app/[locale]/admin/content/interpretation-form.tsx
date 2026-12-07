@@ -22,7 +22,8 @@ export function InterpretationForm({
   arcanaWord,
   pointLabel,
   variant = "reading",
-  fixedTitle
+  fixedTitle,
+  isTemplate = false
 }: {
   id: string;
   arcanaValue: number;
@@ -35,11 +36,14 @@ export function InterpretationForm({
   variant?: "reading" | "intro";
   /** Arcana name the site writes itself; when set the title is shown, not edited. */
   fixedTitle?: string;
+  /** Saved text is the built-in sample, not the author's: hidden on the site. */
+  isTemplate?: boolean;
 }) {
   const t = useTranslations("admin");
   const [pending, start] = useTransition();
   const [origin, setOrigin] = useState(initialOrigin);
   const [status, setStatus] = useState<string | null>(null);
+  const [template, setTemplate] = useState(isTemplate);
 
   function statusText(sync: Sync) {
     const parts = [t("contentSaved")];
@@ -79,6 +83,7 @@ export function InterpretationForm({
             return;
           }
           setOrigin("manual");
+          setTemplate(false);
           setStatus(statusText(res.sync));
         });
       }}
@@ -100,6 +105,11 @@ export function InterpretationForm({
             <span>{sphereName}</span>
             <span className="text-faint">{pointLabel}</span>
             <span className={`rounded-none px-2 py-0.5 text-[11px] font-semibold ${originCls}`}>{originLabel}</span>
+            {template ? (
+              <span className="rounded-none bg-[#B3261E] px-2 py-0.5 text-[11px] font-semibold text-white">
+                {t("contentTemplateBadge")}
+              </span>
+            ) : null}
           </div>
         </div>
       </div>

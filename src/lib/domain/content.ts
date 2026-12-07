@@ -16,7 +16,6 @@ import {
   type AncestralBridgeId,
   type SphereId
 } from "@/lib/engine";
-import { buildDemoInterpretation } from "@/lib/domain/demo-content";
 import { sampleTitle } from "@/lib/domain/sample-readings";
 
 export type ContentBlock =
@@ -32,8 +31,7 @@ async function readInterpretation(params: {
   const point = readingPointFor(params.sphere, params.point);
   const canonical = await findInterpretation(params.sphere, point, params.value, params.locale);
   if (isUsableReading(canonical) && canonical) return parseInterpretationRow(canonical);
-  const demo = buildDemoInterpretation({ ...params, point });
-  return parseInterpretationRow({ ...demo, isDemo: true });
+  return pendingReading(params.locale);
 }
 
 /**
@@ -187,10 +185,52 @@ export function pointKeyForBridge(sphere: SphereId, bridgeId: string, triangle: 
   return "leftBase";
 }
 
+/**
+ * Phrases only the built-in sample generator writes. A reading that contains one of them
+ * is a stand-in, not the author's text, even if it was saved: the site never shows it.
+ */
+const TEMPLATE_MARKERS = [
+  "Это опорный тон сферы",
+  "Практическая проверка:",
+  "рабочую гипотезу для этой сферы",
+  "Деньги и результат начинают служить позе",
+  "с одним реальным делом на этой неделе",
+  "Внутренняя грань той же сферы",
+  "Тема приходит как семейный сценарий",
+  "Здесь число показывает повторяющуюся ошибку",
+  "Верхняя точка звезды: здесь читается месяц рождения",
+  "Центр звезды: число собирает пять сфер",
+  "This is the sphere's keynote",
+  "A practical check:",
+  "as a working hypothesis for this sphere",
+  "Money and output start serving the pose",
+  "against one real deliverable this week",
+  "هذا هو النغم الأساس للمجال",
+  "فحص عملي:",
+  "كفرضية عمل",
+  "يبدأ المال والناتج بخدمة الوضعية"
+];
+
+export function isTemplateText(body: string): boolean {
+  return TEMPLATE_MARKERS.some((m) => body.includes(m));
+}
+
+const PENDING_TEXT: Record<string, string> = {
+  ru: "Расшифровка готовится.",
+  en: "This reading is being prepared.",
+  ar: "التفسير قيد الإعداد."
+};
+
+/** Shown where the author has not written a reading yet — never generated text. */
+function pendingReading(locale: string): ContentBlock {
+  return { type: "plain", title: "", paragraphs: [PENDING_TEXT[locale] ?? PENDING_TEXT.ru], isDemo: true };
+}
+
 function isUsableReading(row: { isDemo: boolean; origin: string; body: string } | null): boolean {
   if (!row) return false;
   if (row.isDemo || row.origin === "demo") return false;
   const body = row.body.trim();
+  if (isTemplateText(body)) return false;
   return Boolean(body) && body !== JSON.stringify({ paragraphs: [""] });
 }
 
@@ -246,13 +286,7 @@ async function readAncestralInterpretation(params: {
     if (isUsableReading(legacy) && legacy) return parseInterpretationRow(legacy);
   }
 
-  const demo = buildDemoInterpretation({
-    sphere: ANCESTRAL_CONTENT_SPHERE,
-    point: params.bridge,
-    value: params.value,
-    locale: params.locale
-  });
-  return parseInterpretationRow({ ...demo, isDemo: true });
+  return pendingReading(params.locale);
 }
 
 async function readFatalInterpretation(params: {
@@ -267,13 +301,7 @@ async function readFatalInterpretation(params: {
     if (isUsableReading(legacy) && legacy) return parseInterpretationRow(legacy);
   }
 
-  const demo = buildDemoInterpretation({
-    sphere: FATAL_CONTENT_SPHERE,
-    point: FATAL_BRIDGE_ID,
-    value: params.value,
-    locale: params.locale
-  });
-  return parseInterpretationRow({ ...demo, isDemo: true });
+  return pendingReading(params.locale);
 }
 
 async function readChildTalentInterpretation(params: {
@@ -292,13 +320,7 @@ async function readChildTalentInterpretation(params: {
   );
   if (isUsableReading(adult) && adult) return parseInterpretationRow(adult);
 
-  const demo = buildDemoInterpretation({
-    sphere: CHILD_MATRIX_SPHERE,
-    point: params.point,
-    value: params.value,
-    locale: params.locale
-  });
-  return parseInterpretationRow({ ...demo, isDemo: true });
+  return pendingReading(params.locale);
 }
 
 async function readUpbringingInterpretation(params: {
@@ -312,13 +334,7 @@ async function readUpbringingInterpretation(params: {
     params.locale
   );
   if (isUsableReading(canonical) && canonical) return parseInterpretationRow(canonical);
-  const demo = buildDemoInterpretation({
-    sphere: CHILD_MATRIX_SPHERE,
-    point: CHILD_UPBRINGING_POINT,
-    value: params.value,
-    locale: params.locale
-  });
-  return parseInterpretationRow({ ...demo, isDemo: true });
+  return pendingReading(params.locale);
 }
 
 export async function ensureChildMatrixCatalog(): Promise<void> {

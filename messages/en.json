@@ -537,6 +537,7 @@
     "contentPointTriLeft": "Left corner",
     "contentPointTriRight": "Right corner",
     "contentAutoNote": "Saving in one language auto-translates the others. A locale you already edited by hand is left alone — manual edits win.",
+    "contentTemplateBadge": "Template — hidden on the site, replace it with your own text",
     "contentOriginDemo": "Draft",
     "contentOriginAuto": "Auto-translated",
     "contentOriginManual": "Edited by hand",

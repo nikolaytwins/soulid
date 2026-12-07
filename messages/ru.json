@@ -537,6 +537,7 @@
     "contentPointTriLeft": "Левый угол",
     "contentPointTriRight": "Правый угол",
     "contentAutoNote": "Сохранение на одном языке само переведёт остальные. Если язык уже правили вручную — его не трогаем: ручная правка важнее автоперевода.",
+    "contentTemplateBadge": "Шаблон — на сайте не показывается, замените своим текстом",
     "contentOriginDemo": "Черновик",
     "contentOriginAuto": "Автоперевод",
     "contentOriginManual": "Ручная правка",

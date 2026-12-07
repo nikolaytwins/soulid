@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contentParagraphs, isMeaningfulContent, readingText, type ContentBlock } from "./content";
+import { contentParagraphs, isMeaningfulContent, isTemplateText, readingText, type ContentBlock } from "./content";
 
 describe("hover intro content", () => {
   it("treats empty demo slots as missing", () => {
@@ -54,5 +54,21 @@ describe("hover intro content", () => {
         isDemo: false
       })
     ).toBe("Первый абзац.\n\nВторой абзац.");
+  });
+});
+
+describe("template readings", () => {
+  it("spots the built-in sample text and leaves real readings alone", () => {
+    expect(
+      isTemplateText(
+        "Для близости, договора и чужого края число 3 в точке «Основной аркан сферы» отвечает на вопрос, как вы встречаете другого человека. Это опорный тон сферы: от него читаются остальные грани."
+      )
+    ).toBe(true);
+    expect(isTemplateText("Тень «Маг» в этой сфере: распыление. Деньги и результат начинают служить позе, а не задаче.")).toBe(true);
+    expect(
+      isTemplateText(
+        "Человек быстрее других. 11 аркан – это про то, что в человеке очень много сил. Это прекрасные спортсмены и целители."
+      )
+    ).toBe(false);
   });
 });
