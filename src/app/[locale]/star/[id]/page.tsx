@@ -97,16 +97,27 @@ export default async function StarPage({
     Object.fromEntries(SPHERE_IDS.map((id) => [id, model.spheres[id].name])) as Record<SphereId, string>
   );
   const fatalReadings = await loadFatalArcs(model.star, locale, { fatal: t("fatal") }, model.fatalUnlocked);
-  const [ancestralIntroEntries, fatalIntro, sphereIntroEntries, missionIntro] = await Promise.all([
+  const INNER_HOVER = ["innerLeft", "innerRight", "innerBottom"] as const;
+  const [ancestralIntroEntries, fatalIntro, sphereIntroEntries, innerIntroEntries, missionIntro] = await Promise.all([
     Promise.all(
       ANCESTRAL_BRIDGE_IDS.map(async (bridge) => [bridge, await getHoverIntro(ANCESTRAL_CONTENT_SPHERE, bridge, locale)] as const)
     ),
     getHoverIntro(FATAL_CONTENT_SPHERE, FATAL_BRIDGE_ID, locale),
     Promise.all(SPHERE_IDS.map(async (id) => [id, await getHoverIntro(id, HOVER_INTRO_POINT, locale)] as const)),
+    Promise.all(
+      SPHERE_IDS.flatMap((id) =>
+        INNER_HOVER.map(async (point) => [id, point, await getHoverIntro(id, point, locale)] as const)
+      )
+    ),
     getHoverIntro("soulMission", HOVER_INTRO_POINT, locale)
   ]);
   const ancestralIntros = Object.fromEntries(ancestralIntroEntries);
   const sphereIntros = Object.fromEntries(sphereIntroEntries);
+  const innerIntros = {} as Record<SphereId, Partial<Record<(typeof INNER_HOVER)[number], Awaited<ReturnType<typeof getHoverIntro>>>>>;
+  for (const [id, point, block] of innerIntroEntries) {
+    innerIntros[id] = innerIntros[id] ?? {};
+    innerIntros[id][point] = block;
+  }
   const allOpen = model.unlocked.length >= 5;
   const missionContent = allOpen
     ? await getInterpretation({
@@ -137,6 +148,7 @@ export default async function StarPage({
       ancestralReadings={ancestralReadings}
       ancestralIntros={ancestralIntros}
       sphereIntros={sphereIntros}
+      innerIntros={innerIntros}
       fatalReadings={fatalReadings}
       fatalIntro={fatalIntro}
       missionIntro={missionIntro}

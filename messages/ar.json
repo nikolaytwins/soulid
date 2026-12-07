@@ -131,7 +131,13 @@
     "pointEyebrow": "نقطة النجمة · {arcana} {value}",
     "close": "إغلاق",
     "leadIn": "في مجال {name} تُقرأ هذه القيمة هكذا:",
-    "arcana": "{arcana} {value}"
+    "arcana": "{arcana} {value}",
+    "hoverEditHint": "اضغط العنوان أو النص للتعديل. النص الطويل يُمرَّر داخل النافذة.",
+    "hoverSave": "حفظ",
+    "hoverSaved": "تم الحفظ",
+    "hoverSaveFailed": "تعذر الحفظ",
+    "hoverTitlePlaceholder": "العنوان",
+    "hoverTextPlaceholder": "نص الشرح"
   },
   "offer": {
     "nextEyebrow": "المجال التالي · {n} من 5",

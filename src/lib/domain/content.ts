@@ -284,8 +284,13 @@ export async function getHoverIntro(sphere: string, point: string, locale: strin
 
 const EMPTY_PLAIN = JSON.stringify({ paragraphs: [""] });
 
+const INNER_HOVER_POINTS = ["innerLeft", "innerRight", "innerBottom"] as const;
+
 const HOVER_INTRO_SLOTS: { sphere: string; point: string }[] = [
-  ...SPHERE_IDS.map((sphere) => ({ sphere, point: HOVER_INTRO_POINT })),
+  ...SPHERE_IDS.flatMap((sphere) => [
+    { sphere, point: HOVER_INTRO_POINT },
+    ...INNER_HOVER_POINTS.map((point) => ({ sphere, point }))
+  ]),
   { sphere: "soulMission", point: HOVER_INTRO_POINT },
   ...ANCESTRAL_BRIDGE_IDS.map((point) => ({ sphere: ANCESTRAL_CONTENT_SPHERE, point })),
   { sphere: FATAL_CONTENT_SPHERE, point: FATAL_BRIDGE_ID }

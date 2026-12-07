@@ -131,7 +131,13 @@
     "pointEyebrow": "STAR POINT · {arcana} {value}",
     "close": "Close",
     "leadIn": "In {name} this number is read as follows:",
-    "arcana": "{arcana} {value}"
+    "arcana": "{arcana} {value}",
+    "hoverEditHint": "Click the title or text to edit. Long copy scrolls inside this window.",
+    "hoverSave": "Save",
+    "hoverSaved": "Saved",
+    "hoverSaveFailed": "Could not save",
+    "hoverTitlePlaceholder": "Title",
+    "hoverTextPlaceholder": "Explanation text"
   },
   "offer": {
     "nextEyebrow": "NEXT SPHERE · {n} OF 5",

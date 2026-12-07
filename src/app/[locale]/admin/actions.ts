@@ -225,6 +225,61 @@ export async function saveInterpretationAction(form: FormData): Promise<{
   return { ok: true, sync };
 }
 
+export async function saveHoverIntroAction(form: FormData): Promise<{
+  ok: boolean;
+  title: string;
+  paragraphs: string[];
+}> {
+  const empty = { ok: false as const, title: "", paragraphs: [] as string[] };
+  const admin = await requireAdmin();
+  if (!admin) return empty;
+  const { serializePlainBody, parseEditableBody } = await import("@/lib/domain/content");
+  const { HOVER_INTRO_ARCANA } = await import("@/lib/engine");
+  const { syncAutoTranslations } = await import("@/lib/domain/sync-translations");
+  const sphere = String(form.get("sphere") ?? "").trim();
+  const point = String(form.get("point") ?? "").trim();
+  const localeRaw = String(form.get("locale") ?? "ru");
+  const locale = localeRaw === "en" || localeRaw === "ar" ? localeRaw : "ru";
+  if (!sphere || !point) return empty;
+  const title = String(form.get("title") ?? "");
+  const body = serializePlainBody(String(form.get("text") ?? ""));
+  await prisma.interpretation.upsert({
+    where: {
+      sphere_point_arcanaValue_locale: { sphere, point, arcanaValue: HOVER_INTRO_ARCANA, locale }
+    },
+    create: {
+      sphere,
+      point,
+      arcanaValue: HOVER_INTRO_ARCANA,
+      locale,
+      title,
+      body,
+      contentType: "plain",
+      isDemo: false,
+      origin: "manual"
+    },
+    update: {
+      title,
+      body,
+      contentType: "plain",
+      isDemo: false,
+      origin: "manual"
+    }
+  });
+  await syncAutoTranslations({
+    sphere,
+    point,
+    arcanaValue: HOVER_INTRO_ARCANA,
+    sourceLocale: locale,
+    title,
+    contentType: "plain",
+    body
+  });
+  const parsed = parseEditableBody("plain", body);
+  const paragraphs = parsed.text.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+  return { ok: true, title, paragraphs };
+}
+
 function parseArcanaList(raw: string): number[] {
   return [...new Set(raw.split(/[,+\s]+/).map((part) => Number(part.trim())).filter((n) => Number.isInteger(n) && n >= 1 && n <= 22))].sort(
     (a, b) => a - b

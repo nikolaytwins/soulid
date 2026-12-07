@@ -131,7 +131,13 @@
     "pointEyebrow": "ТОЧКА ЗВЕЗДЫ · {arcana} {value}",
     "close": "Закрыть",
     "leadIn": "В сфере {name} это значение раскрывается так:",
-    "arcana": "{arcana} {value}"
+    "arcana": "{arcana} {value}",
+    "hoverEditHint": "Нажмите на заголовок или текст, чтобы править. Длинный текст прокручивается внутри окна.",
+    "hoverSave": "Сохранить",
+    "hoverSaved": "Сохранено",
+    "hoverSaveFailed": "Не удалось сохранить",
+    "hoverTitlePlaceholder": "Заголовок",
+    "hoverTextPlaceholder": "Текст пояснения"
   },
   "offer": {
     "nextEyebrow": "СЛЕДУЮЩАЯ СФЕРА · {n} ИЗ 5",

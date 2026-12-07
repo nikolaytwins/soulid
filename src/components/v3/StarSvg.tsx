@@ -31,6 +31,7 @@ type Props = {
   onHoverPt: (i: number | null) => void;
   onHoverZone: (i: number | null) => void;
   onHoverTip: (tip: HoverTip | null) => void;
+  onTipClick?: (tip: HoverTip) => void;
   labels: Record<SphereId, string>;
   missionLabel: [string, string];
 };
@@ -122,6 +123,7 @@ export function V2StarSvg(props: Props) {
 
   const el: ReactNode[] = [];
   const top: ReactNode[] = [];
+  const innerHits: ReactNode[] = [];
   let n = 0;
   const K = () => `k${n++}`;
 
@@ -155,12 +157,15 @@ export function V2StarSvg(props: Props) {
     const M = lerp(C1, C2, 0.5);
     const cen: Pt = [(A[0] + C1[0] + C2[0]) / 3, (A[1] + C1[1] + C2[1]) / 3];
     const ev = {
-      onClick: () => props.onSphere(sphere),
-      onMouseEnter: () => {
+      onClick: () => {
+        props.onTipClick?.({ kind: "apex", zone: i });
+        props.onSphere(sphere);
+      },
+      onPointerEnter: () => {
         props.onHoverZone(i);
         props.onHoverTip({ kind: "apex", zone: i });
       },
-      onMouseLeave: () => {
+      onPointerLeave: () => {
         props.onHoverZone(null);
         props.onHoverTip(null);
       },
@@ -210,6 +215,18 @@ export function V2StarSvg(props: Props) {
       const v = sm[j];
       const sz = 7 * fs;
       const slot = j as 0 | 1 | 2;
+      const innerEv = {
+        style: { cursor: "pointer" as const },
+        onClick: () => {
+          props.onTipClick?.({ kind: "inner", zone: i, slot });
+          props.onSphere(sphere);
+        },
+        onPointerEnter: (e: { stopPropagation: () => void }) => {
+          e.stopPropagation();
+          props.onHoverTip({ kind: "inner", zone: i, slot });
+        },
+        onPointerLeave: () => props.onHoverTip(null)
+      };
       top.push(h("circle", { key: K(), cx: p[0], cy: p[1], r: 1.5, fill: G, opacity: lo, ...NP }));
       top.push(
         vis
@@ -230,18 +247,13 @@ export function V2StarSvg(props: Props) {
             )
           : hidden(x, y, v, sz, K())
       );
-      top.push(
-        h("circle", {
-          key: K(),
-          cx: (p[0] + x) / 2,
-          cy: (p[1] + y) / 2,
-          r: mobile ? 12 : 10,
-          fill: "transparent",
-          style: { cursor: "pointer" },
-          onClick: () => props.onSphere(sphere),
-          onPointerEnter: () => props.onHoverTip({ kind: "inner", zone: i, slot }),
-          onPointerLeave: () => props.onHoverTip(null)
-        })
+      innerHits.push(
+        h(
+          "g",
+          { key: K(), ...innerEv },
+          h("circle", { cx: p[0], cy: p[1], r: mobile ? 16 : 14, fill: "transparent" }),
+          h("circle", { cx: x, cy: y, r: mobile ? 20 : 18, fill: "transparent" })
+        )
       );
     });
   }
@@ -327,23 +339,39 @@ export function V2StarSvg(props: Props) {
         innerValues[j]
       )
     );
+    const goldEv = {
+      style: { cursor: "pointer" as const },
+      onClick: () => {
+        props.onTipClick?.({ kind: "bridge", j });
+        props.onPoint(j);
+      },
+      onPointerEnter: () => {
+        props.onHoverPt(j);
+        props.onHoverTip({ kind: "bridge", j });
+      },
+      onPointerLeave: () => {
+        props.onHoverPt(null);
+        props.onHoverTip(null);
+      }
+    };
     el.push(
       h("circle", {
         key: K(),
         cx: p[0],
         cy: p[1],
-        r: mobile ? 12 : 10,
+        r: mobile ? 18 : 16,
         fill: "transparent",
-        style: { cursor: "pointer" },
-        onClick: () => props.onPoint(j),
-        onMouseEnter: () => {
-          props.onHoverPt(j);
-          props.onHoverTip({ kind: "bridge", j });
-        },
-        onMouseLeave: () => {
-          props.onHoverPt(null);
-          props.onHoverTip(null);
-        }
+        ...goldEv
+      })
+    );
+    el.push(
+      h("circle", {
+        key: K(),
+        cx: q[0],
+        cy: q[1],
+        r: mobile ? 20 : 18,
+        fill: "transparent",
+        ...goldEv
       })
     );
   });
@@ -354,7 +382,10 @@ export function V2StarSvg(props: Props) {
       r: 18,
       fill: "transparent",
       style: { cursor: "pointer" },
-      onClick: props.onMission,
+      onClick: () => {
+        props.onTipClick?.({ kind: "mission" });
+        props.onMission();
+      },
       onPointerEnter: () => props.onHoverTip({ kind: "mission" }),
       onPointerLeave: () => props.onHoverTip(null)
     })
@@ -421,7 +452,10 @@ export function V2StarSvg(props: Props) {
     // Apex number is the free preview arcana — always visible.
     const vis = true;
     const apexEv = {
-      onClick: () => props.onSphere(sphere),
+      onClick: () => {
+        props.onTipClick?.({ kind: "apex", zone: i });
+        props.onSphere(sphere);
+      },
       onPointerEnter: () => {
         props.onHoverZone(i);
         props.onHoverTip({ kind: "apex", zone: i });
@@ -443,9 +477,9 @@ export function V2StarSvg(props: Props) {
         ...NP
       })
     );
-    el.push(h("circle", { key: K(), cx: p[0], cy: p[1], r: 14, fill: "transparent", ...apexEv }));
-
     const q = polar(OUTER_ANGLES[i], 118);
+    el.push(h("circle", { key: K(), cx: p[0], cy: p[1], r: 18, fill: "transparent", ...apexEv }));
+    el.push(h("circle", { key: K(), cx: q[0], cy: q[1], r: 22, fill: "transparent", ...apexEv }));
     const nsz = 20 * (mobile ? 1.08 : 1);
     if (vis) {
       el.push(
@@ -495,6 +529,8 @@ export function V2StarSvg(props: Props) {
       )
     );
   });
+
+  el.push(...innerHits);
 
   return h(
     "svg",
