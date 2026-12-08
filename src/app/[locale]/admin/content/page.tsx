@@ -242,6 +242,8 @@ export default async function AdminContent({
         arcanaWord={arcana}
         pointLabel={goldHover ? pointLabel : sphereName(sphere)}
         variant="intro"
+        sphere={sphere}
+        point={introPoint}
       />
     </section>
   ) : null;

@@ -1,31 +1,40 @@
 import { cookies } from "next/headers";
 import { getTranslations } from "next-intl/server";
+import { auth } from "@/lib/auth";
 import { DobForm } from "@/components/landing/DobForm";
 import { LanguageGate } from "@/components/landing/LanguageGate";
+import { StarGreetingVideo } from "@/components/star/StarGreetingVideo";
 import { CornerFrame } from "@/components/v3/CornerFrame";
 import { V2MiniStar } from "@/components/v3/TriangleSvg";
+import { getGreetingVideoUrls } from "@/lib/domain/content";
 import { ZONE_TO_SPHERE } from "@/lib/engine";
 import { LANG_CHOSEN_COOKIE } from "@/lib/i18n/lang-chosen";
 import { V3_CARD, V3_FONT_DISPLAY, V3_GOLD, V3_MUTED, V3_RED } from "@/lib/v3";
 
-export default async function V3LandingPage() {
+export default async function V3LandingPage({ params }: { params: Promise<{ locale: string }> }) {
+  const { locale } = await params;
   const t = await getTranslations();
   const jar = await cookies();
+  const session = await auth();
+  const greetingVideos = await getGreetingVideoUrls();
+  const isAdmin = session?.user?.role === "admin";
   const needsLangGate = jar.get(LANG_CHOSEN_COOKIE)?.value !== "1";
   return (
     <main className="relative mx-auto max-w-[1320px] overflow-x-hidden px-[clamp(20px,3vw,48px)] pb-[max(6rem,env(safe-area-inset-bottom))]">
       {needsLangGate ? <LanguageGate /> : null}
       <div className="relative flex flex-col items-stretch gap-8 pt-2 lg:flex-row-reverse lg:gap-10 lg:pt-4">
         <CornerFrame
-          className="relative hidden min-h-[440px] min-w-0 overflow-visible p-[clamp(28px,4vw,48px)] lg:flex lg:flex-[1.2_1_480px] lg:flex-col"
+          className="relative flex min-h-[320px] min-w-0 flex-col overflow-visible p-[clamp(20px,4vw,48px)] lg:min-h-[440px] lg:flex-[1.2_1_480px]"
           style={{ background: V3_CARD }}
           arm={52}
         >
-          <div className="relative flex flex-1 flex-col items-center justify-center gap-8">
-            <div className="relative w-full max-w-[320px]">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/v3/spheres/hero.png" alt="" className="mx-auto block w-full max-w-[280px]" />
-            </div>
+          <div className="relative flex flex-1 flex-col items-center justify-center gap-6 lg:gap-8">
+            <StarGreetingVideo
+              locale={locale}
+              urls={greetingVideos}
+              admin={isAdmin}
+              fallbackSrc="/v3/spheres/hero.png"
+            />
             <div className="flex flex-wrap justify-center gap-2">
               {ZONE_TO_SPHERE.map((id, i) => (
                 <span
@@ -63,18 +72,6 @@ export default async function V3LandingPage() {
             </div>
             <DobForm />
           </CornerFrame>
-
-          <div className="flex flex-wrap justify-center gap-2 lg:hidden">
-            {ZONE_TO_SPHERE.map((id, i) => (
-              <span
-                key={id}
-                className="flex h-11 w-11 items-center justify-center"
-                style={{ background: "rgba(185,147,83,.22)" }}
-              >
-                <V2MiniStar zones={[i]} size={22} locked={i !== 4} />
-              </span>
-            ))}
-          </div>
         </div>
       </div>
     </main>

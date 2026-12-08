@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import { saveHoverIntroAction } from "@/app/[locale]/admin/actions";
-import { HoverVideoField } from "@/components/admin/HoverVideoField";
+import { LocaleVideoSlots } from "@/components/admin/LocaleVideoSlots";
 import { V3_FONT_DISPLAY, V3_INK, V3_MUTED, V3_RED } from "@/lib/v3";
 
 export function StarHoverPopup({
@@ -170,14 +170,13 @@ export function StarHoverPopup({
               className="min-h-[160px] w-full resize-y border border-[rgba(26,26,26,.15)] bg-white px-2 py-1.5 text-[13px] leading-snug"
               style={{ color: "#3A3532" }}
             />
-            <HoverVideoField
-              currentUrl={videoShown}
-              labels={{
-                video: t("hoverVideo"),
-                choose: t("hoverVideoChoose"),
-                replace: t("hoverVideoReplace"),
-                remove: t("hoverVideoRemove"),
-                hint: t("hoverVideoHint")
+            <LocaleVideoSlots
+              sphere={slot.sphere}
+              point={slot.point}
+              compact
+              onChange={(next) => {
+                const current = locale === "en" || locale === "ar" ? next[locale] : next.ru;
+                onSaved({ title: introTitle, paragraphs: introParas, videoUrl: current });
               }}
             />
             <div className="flex flex-wrap items-center gap-2">

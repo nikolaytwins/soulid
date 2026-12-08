@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import type { EditableInterpretation } from "@/lib/domain/content";
-import { HoverVideoField } from "@/components/admin/HoverVideoField";
+import { LocaleVideoSlots } from "@/components/admin/LocaleVideoSlots";
 import { saveInterpretationAction } from "../actions";
 import { ClearReadingButton } from "./clear-reading";
 
@@ -23,6 +23,8 @@ export function InterpretationForm({
   arcanaWord,
   pointLabel,
   variant = "reading",
+  sphere = "",
+  point = "",
   fixedTitle,
   isTemplate = false
 }: {
@@ -35,6 +37,8 @@ export function InterpretationForm({
   arcanaWord: string;
   pointLabel: string;
   variant?: "reading" | "intro";
+  sphere?: string;
+  point?: string;
   /** Arcana name the site writes itself; when set the title is shown, not edited. */
   fixedTitle?: string;
   /** Saved text is the built-in sample, not the author's: hidden on the site. */
@@ -132,18 +136,13 @@ export function InterpretationForm({
         <textarea name="text" defaultValue={edit.text} rows={variant === "intro" ? 10 : 12} className={field} />
       </label>
 
-      {variant === "intro" ? (
+      {variant === "intro" && sphere && point ? (
         <div className="mt-3">
-          <HoverVideoField
-            currentUrl={edit.videoUrl}
-            labels={{
-              video: t("contentHoverIntroVideo"),
-              choose: t("contentHoverIntroVideoChoose"),
-              replace: t("contentHoverIntroVideoReplace"),
-              remove: t("contentHoverIntroVideoRemove"),
-              hint: t("contentHoverIntroVideoHint")
-            }}
-          />
+          <span className="text-xs font-semibold tracking-wide text-faint">{t("contentHoverIntroVideo")}</span>
+          <p className="mt-1 text-[11px] text-faint">{t("contentHoverIntroVideoHint")}</p>
+          <div className="mt-2">
+            <LocaleVideoSlots sphere={sphere} point={point} />
+          </div>
         </div>
       ) : null}
 

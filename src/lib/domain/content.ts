@@ -432,11 +432,26 @@ export async function getHoverIntro(sphere: string, point: string, locale: strin
   return null;
 }
 
+export type LocaleVideoUrls = { ru: string; en: string; ar: string };
+
+export async function getLocaleVideoUrls(sphere: string, point: string): Promise<LocaleVideoUrls> {
+  const urls: LocaleVideoUrls = { ru: "", en: "", ar: "" };
+  for (const loc of ["ru", "en", "ar"] as const) {
+    const row = await hoverIntroRow(sphere, point, loc);
+    urls[loc] = row ? videoUrlFromBody(row.body) : "";
+  }
+  return urls;
+}
+
 /** Greeting clip for this interface language only — never falls back to another locale. */
 export async function getGreetingVideoUrl(locale: string): Promise<string> {
-  const row = await hoverIntroRow(GREETING_VIDEO_SPHERE, GREETING_VIDEO_POINT, locale);
-  if (!row) return "";
-  return videoUrlFromBody(row.body);
+  const urls = await getLocaleVideoUrls(GREETING_VIDEO_SPHERE, GREETING_VIDEO_POINT);
+  if (locale === "en" || locale === "ar") return urls[locale];
+  return urls.ru;
+}
+
+export async function getGreetingVideoUrls(): Promise<LocaleVideoUrls> {
+  return getLocaleVideoUrls(GREETING_VIDEO_SPHERE, GREETING_VIDEO_POINT);
 }
 
 const EMPTY_PLAIN = JSON.stringify({ paragraphs: [""] });

@@ -307,8 +307,8 @@ export async function saveHoverIntroAction(form: FormData): Promise<{
   return { ok: true, title, paragraphs, videoUrl };
 }
 
-export async function saveGreetingVideoAction(form: FormData): Promise<{ ok: boolean; videoUrl: string }> {
-  const empty = { ok: false as const, videoUrl: "" };
+export async function saveLocaleVideoAction(form: FormData): Promise<{ ok: boolean; videoUrl: string; locale: string }> {
+  const empty = { ok: false as const, videoUrl: "", locale: "ru" };
   const admin = await requireAdmin();
   if (!admin) return empty;
   const { serializePlainBody, parseEditableBody, videoUrlFromBody } = await import("@/lib/domain/content");
@@ -316,39 +316,32 @@ export async function saveGreetingVideoAction(form: FormData): Promise<{ ok: boo
   const { nextHoverVideoUrl } = await import("@/lib/media/hover-video");
   const localeRaw = String(form.get("locale") ?? "ru");
   const locale = localeRaw === "en" || localeRaw === "ar" ? localeRaw : "ru";
+  const sphere = String(form.get("sphere") ?? "").trim() || GREETING_VIDEO_SPHERE;
+  const point = String(form.get("point") ?? "").trim() || GREETING_VIDEO_POINT;
   const existing = await prisma.interpretation.findUnique({
     where: {
-      sphere_point_arcanaValue_locale: {
-        sphere: GREETING_VIDEO_SPHERE,
-        point: GREETING_VIDEO_POINT,
-        arcanaValue: HOVER_INTRO_ARCANA,
-        locale
-      }
+      sphere_point_arcanaValue_locale: { sphere, point, arcanaValue: HOVER_INTRO_ARCANA, locale }
     }
   });
   let videoUrl = "";
   try {
     videoUrl = await nextHoverVideoUrl(form, existing ? videoUrlFromBody(existing.body) : "");
   } catch {
-    return empty;
+    return { ...empty, locale };
   }
   const text = existing ? parseEditableBody(existing.contentType, existing.body).text : "";
+  const title = existing?.title ?? "";
   const body = serializePlainBody(text, { videoUrl });
   await prisma.interpretation.upsert({
     where: {
-      sphere_point_arcanaValue_locale: {
-        sphere: GREETING_VIDEO_SPHERE,
-        point: GREETING_VIDEO_POINT,
-        arcanaValue: HOVER_INTRO_ARCANA,
-        locale
-      }
+      sphere_point_arcanaValue_locale: { sphere, point, arcanaValue: HOVER_INTRO_ARCANA, locale }
     },
     create: {
-      sphere: GREETING_VIDEO_SPHERE,
-      point: GREETING_VIDEO_POINT,
+      sphere,
+      point,
       arcanaValue: HOVER_INTRO_ARCANA,
       locale,
-      title: "",
+      title,
       body,
       contentType: "plain",
       isDemo: false,
@@ -362,9 +355,29 @@ export async function saveGreetingVideoAction(form: FormData): Promise<{ ok: boo
     }
   });
   for (const loc of ["ru", "en", "ar"] as const) {
+    revalidatePath(`/${loc}`);
     revalidatePath(`/${loc}/star`, "layout");
   }
-  return { ok: true, videoUrl };
+  return { ok: true, videoUrl, locale };
+}
+
+export async function saveGreetingVideoAction(form: FormData): Promise<{ ok: boolean; videoUrl: string }> {
+  const { GREETING_VIDEO_POINT, GREETING_VIDEO_SPHERE } = await import("@/lib/engine");
+  if (!String(form.get("sphere") ?? "").trim()) form.set("sphere", GREETING_VIDEO_SPHERE);
+  if (!String(form.get("point") ?? "").trim()) form.set("point", GREETING_VIDEO_POINT);
+  const res = await saveLocaleVideoAction(form);
+  return { ok: res.ok, videoUrl: res.videoUrl };
+}
+
+export async function loadLocaleVideosAction(form: FormData): Promise<{ ru: string; en: string; ar: string }> {
+  const empty = { ru: "", en: "", ar: "" };
+  const admin = await requireAdmin();
+  if (!admin) return empty;
+  const { getLocaleVideoUrls } = await import("@/lib/domain/content");
+  const { GREETING_VIDEO_POINT, GREETING_VIDEO_SPHERE } = await import("@/lib/engine");
+  const sphere = String(form.get("sphere") ?? "").trim() || GREETING_VIDEO_SPHERE;
+  const point = String(form.get("point") ?? "").trim() || GREETING_VIDEO_POINT;
+  return getLocaleVideoUrls(sphere, point);
 }
 
 function parseArcanaList(raw: string): number[] {

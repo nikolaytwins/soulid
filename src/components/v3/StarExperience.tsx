@@ -15,7 +15,6 @@ import {
 } from "@/lib/engine";
 import { V2StarSvg, type HoverTip } from "./StarSvg";
 import { StarHoverPopup } from "./StarHoverPopup";
-import { StarGreetingVideo } from "@/components/star/StarGreetingVideo";
 import { hoverSlotForTip } from "@/lib/domain/hover-slot";
 import { V2LockIcon, V2MiniStar, V2TriangleSvg } from "./TriangleSvg";
 import { SphereArt } from "./SphereArt";
@@ -93,7 +92,6 @@ export function V3StarExperience({
   missionIntro = null,
   missionReading,
   patterns = [],
-  greetingVideoUrl = "",
   focusLatest,
   user,
   stars = []
@@ -109,7 +107,6 @@ export function V3StarExperience({
   missionIntro?: ContentBlock | null;
   missionReading: ArcReading | null;
   patterns?: PatternReading[];
-  greetingVideoUrl?: string;
   focusLatest?: boolean;
   user: { name?: string | null; email?: string | null; role?: string } | null;
   stars?: NavStar[];
@@ -951,7 +948,6 @@ export function V3StarExperience({
               <LegendDot dashed label={t("v2.nextLegend")} />
             </div>
           </div>
-          <StarGreetingVideo locale={model.locale} videoUrl={greetingVideoUrl} admin={isAdmin} />
           <div className="relative w-full">{starBlock}</div>
         </CornerFrame>
 
