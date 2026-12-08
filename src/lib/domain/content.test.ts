@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { contentParagraphs, isMeaningfulContent, isTemplateText, readingText, type ContentBlock } from "./content";
+import {
+  contentParagraphs,
+  isMeaningfulContent,
+  isTemplateText,
+  readingText,
+  serializePlainBody,
+  videoUrlFromBody,
+  withVideoUrl,
+  type ContentBlock
+} from "./content";
 
 describe("hover intro content", () => {
   it("treats empty demo slots as missing", () => {
@@ -20,6 +29,37 @@ describe("hover intro content", () => {
         isDemo: false
       })
     ).toBe(true);
+  });
+
+  it("treats a video-only explanation as present", () => {
+    expect(
+      isMeaningfulContent({
+        type: "plain",
+        title: "",
+        paragraphs: [""],
+        videoUrl: "/api/media/hover-video/ab.mp4",
+        isDemo: false
+      })
+    ).toBe(true);
+  });
+
+  it("keeps another language's own video instead of copying the source file", () => {
+    const source = serializePlainBody("Текст", { videoUrl: "/api/media/hover-video/ru.mp4" });
+    const sibling = serializePlainBody("Text", { videoUrl: "/api/media/hover-video/en.mp4" });
+    expect(videoUrlFromBody(withVideoUrl(serializePlainBody("Text"), videoUrlFromBody(sibling)))).toBe(
+      "/api/media/hover-video/en.mp4"
+    );
+    expect(videoUrlFromBody(withVideoUrl(serializePlainBody("Text"), ""))).toBe("");
+    expect(videoUrlFromBody(source)).toBe("/api/media/hover-video/ru.mp4");
+  });
+
+  it("keeps a video url in the saved body", () => {
+    const body = serializePlainBody("Первый абзац.", { videoUrl: "/api/media/hover-video/ab.mp4" });
+    expect(videoUrlFromBody(body)).toBe("/api/media/hover-video/ab.mp4");
+    expect(JSON.parse(body).paragraphs).toEqual(["Первый абзац."]);
+    expect(videoUrlFromBody(withVideoUrl(serializePlainBody("Другой."), "/api/media/hover-video/ab.mp4"))).toBe(
+      "/api/media/hover-video/ab.mp4"
+    );
   });
 
   it("flattens paragraphs for the hover card", () => {

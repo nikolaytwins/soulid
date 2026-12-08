@@ -45,6 +45,8 @@ export async function syncAutoTranslations(params: {
       continue;
     }
     try {
+      const { videoUrlFromBody, withVideoUrl } = await import("@/lib/domain/content");
+      const keptVideo = sibling ? videoUrlFromBody(sibling.body) : "";
       const translated = await translateInterpretation({
         title: params.title,
         contentType: params.contentType,
@@ -52,6 +54,7 @@ export async function syncAutoTranslations(params: {
         from: params.sourceLocale,
         to: locale
       });
+      const body = withVideoUrl(translated.body, keptVideo);
       await prisma.interpretation.upsert({
         where: {
           sphere_point_arcanaValue_locale: {
@@ -67,14 +70,14 @@ export async function syncAutoTranslations(params: {
           arcanaValue: params.arcanaValue,
           locale,
           title: translated.title,
-          body: translated.body,
+          body,
           contentType: params.contentType,
           isDemo: false,
           origin: "auto"
         },
         update: {
           title: translated.title,
-          body: translated.body,
+          body,
           contentType: params.contentType,
           isDemo: false,
           origin: "auto"

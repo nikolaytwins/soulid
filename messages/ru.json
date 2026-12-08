@@ -38,6 +38,11 @@
   "starPage": {
     "eyebrow": "ВАША ПЕРСОНАЛЬНАЯ ЗВЕЗДА",
     "yourStar": "Ваша звезда",
+    "greetingTitle": "Посмотрите видео-приветствие",
+    "greetingVideo": "Видео-приветствие",
+    "greetingVideoHint": "Это видео только для языка «{locale}». Для других языков переключите язык в шапке и загрузите своё.",
+    "greetingSaved": "Видео сохранено",
+    "greetingSaveFailed": "Не удалось сохранить видео",
     "title": "Карта вашей уникальной энергии",
     "lead": "Звезда состоит из пяти сфер и Миссии души в центре. Первая сфера открыта полностью. В остальных — один аркан бесплатно, остальные после оплаты.",
     "nextPreviewHint": "Один аркан уже можно прочитать бесплатно",
@@ -139,7 +144,12 @@
     "hoverSaved": "Сохранено",
     "hoverSaveFailed": "Не удалось сохранить",
     "hoverTitlePlaceholder": "Заголовок",
-    "hoverTextPlaceholder": "Текст пояснения"
+    "hoverTextPlaceholder": "Текст пояснения",
+    "hoverVideo": "Видео",
+    "hoverVideoChoose": "Загрузить видео",
+    "hoverVideoReplace": "Заменить видео",
+    "hoverVideoRemove": "Убрать видео",
+    "hoverVideoHint": "Только для текущего языка (ru / en / ar). mp4, webm или mov, до 64 МБ"
   },
   "offer": {
     "nextEyebrow": "СЛЕДУЮЩАЯ СФЕРА · {n} ИЗ 5",
@@ -527,6 +537,11 @@
     "contentHoverIntro": "Пояснение",
     "contentHoverIntroEyebrow": "Пояснение",
     "contentHoverIntroText": "Текст пояснения",
+    "contentHoverIntroVideo": "Видео пояснения",
+    "contentHoverIntroVideoChoose": "Загрузить видео",
+    "contentHoverIntroVideoReplace": "Заменить видео",
+    "contentHoverIntroVideoRemove": "Убрать видео",
+    "contentHoverIntroVideoHint": "Видео только для выбранного языка вкладки. mp4, webm или mov, до 64 МБ",
     "contentLeadHoverIntro": "Пояснение при наведении пишется у каждой сферы и у каждой золотой точки. Оно всплывает на звезде и не заменяет расшифровку аркана.",
     "contentHoverIntroOnPoint": "Пояснение при наведении",
     "contentHoverIntroOnPointLead": "Этот текст появляется, когда наводят на эту золотую точку на звезде. Не привязан к аркану.",

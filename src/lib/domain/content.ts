@@ -7,6 +7,8 @@ import {
   CHILD_UPBRINGING_POINT,
   FATAL_BRIDGE_ID,
   FATAL_CONTENT_SPHERE,
+  GREETING_VIDEO_POINT,
+  GREETING_VIDEO_SPHERE,
   HOVER_INTRO_ARCANA,
   HOVER_INTRO_POINT,
   SPHERE_IDS,
@@ -19,7 +21,7 @@ import {
 import { sampleTitle } from "@/lib/domain/sample-readings";
 
 export type ContentBlock =
-  | { type: "plain"; title: string; lead?: string; paragraphs: string[]; isDemo: boolean }
+  | { type: "plain"; title: string; lead?: string; paragraphs: string[]; videoUrl?: string; isDemo: boolean }
   | { type: "structured"; title: string; blocks: { mark: string; label: string; text: string }[]; isDemo: boolean };
 
 async function readInterpretation(params: {
@@ -120,10 +122,31 @@ export type EditableInterpretation = {
   lead: string;
   text: string;
   blocks: EditableBlock[];
+  videoUrl: string;
 };
 
+export function videoUrlFromBody(body: string): string {
+  try {
+    const parsed = JSON.parse(body) as { videoUrl?: unknown };
+    return typeof parsed.videoUrl === "string" ? parsed.videoUrl.trim() : "";
+  } catch {
+    return "";
+  }
+}
+
+export function withVideoUrl(body: string, videoUrl: string): string {
+  try {
+    const parsed = JSON.parse(body) as Record<string, unknown>;
+    if (videoUrl.trim()) parsed.videoUrl = videoUrl.trim();
+    else delete parsed.videoUrl;
+    return JSON.stringify(parsed);
+  } catch {
+    return body;
+  }
+}
 
 export function parseEditableBody(contentType: string, body: string): EditableInterpretation {
+  const videoUrl = videoUrlFromBody(body);
   try {
     const parsed = JSON.parse(body) as {
       paragraphs?: string[];
@@ -133,16 +156,16 @@ export function parseEditableBody(contentType: string, body: string): EditableIn
     if (contentType === "structured") {
       // Every reading is edited as one text now (like personality); old blocks fold into it.
       const incoming = Array.isArray(parsed.blocks) ? parsed.blocks : [];
-      return { lead: "", text: blocksToParagraphs(incoming).join("\n\n"), blocks: [] };
+      return { lead: "", text: blocksToParagraphs(incoming).join("\n\n"), blocks: [], videoUrl };
     }
     const paragraphs = parsed.paragraphs?.length ? parsed.paragraphs : [typeof body === "string" ? body : ""];
     const bodyText = paragraphs.join("\n\n");
     const lead = (parsed.lead ?? "").trim();
     // Fold legacy lead into the single textarea so nothing is lost when editing.
     const text = lead ? (bodyText ? `${lead}\n\n${bodyText}` : lead) : bodyText;
-    return { lead: "", text, blocks: [] };
+    return { lead: "", text, blocks: [], videoUrl };
   } catch {
-    return { lead: "", text: body, blocks: [] };
+    return { lead: "", text: body, blocks: [], videoUrl };
   }
 }
 
@@ -165,12 +188,17 @@ export function readingText(block: ContentBlock | null | undefined): string {
   return [block.lead, ...block.paragraphs].filter((p): p is string => Boolean(p?.trim())).join("\n\n");
 }
 
-export function serializePlainBody(text: string): string {
+export function serializePlainBody(text: string, extra?: { videoUrl?: string }): string {
   const paragraphs = text
     .split(/\n\s*\n/)
     .map((p) => p.trim())
     .filter(Boolean);
-  return JSON.stringify({ paragraphs: paragraphs.length ? paragraphs : [""] });
+  const payload: { paragraphs: string[]; videoUrl?: string } = {
+    paragraphs: paragraphs.length ? paragraphs : [""]
+  };
+  const videoUrl = extra?.videoUrl?.trim();
+  if (videoUrl) payload.videoUrl = videoUrl;
+  return JSON.stringify(payload);
 }
 
 export function serializeStructuredBody(blocks: EditableBlock[]): string {
@@ -255,17 +283,26 @@ function parseInterpretationRow(source: {
     const parsed = JSON.parse(source.body) as {
       paragraphs?: string[];
       lead?: string;
+      videoUrl?: string;
       blocks?: { mark: string; label: string; text: string }[];
     };
+    const videoUrl = typeof parsed.videoUrl === "string" ? parsed.videoUrl.trim() : "";
     if (source.contentType === "structured" && parsed.blocks) {
       // Same shape as personality on the site: title, then plain paragraphs.
-      return { type: "plain", title: source.title, paragraphs: blocksToParagraphs(parsed.blocks), isDemo: source.isDemo };
+      return {
+        type: "plain",
+        title: source.title,
+        paragraphs: blocksToParagraphs(parsed.blocks),
+        videoUrl: videoUrl || undefined,
+        isDemo: source.isDemo
+      };
     }
     return {
       type: "plain",
       title: source.title,
       lead: parsed.lead,
       paragraphs: parsed.paragraphs ?? [source.body],
+      videoUrl: videoUrl || undefined,
       isDemo: source.isDemo
     };
   } catch {
@@ -346,7 +383,8 @@ export function isMeaningfulContent(block: ContentBlock | null): block is Conten
   if (block.type === "structured") return block.blocks.some((b) => b.text.trim());
   const title = block.title.trim();
   const lead = (block.lead ?? "").trim();
-  return Boolean(title || lead || block.paragraphs.some((p) => p.trim()));
+  const videoUrl = block.videoUrl?.trim() ?? "";
+  return Boolean(title || lead || videoUrl || block.paragraphs.some((p) => p.trim()));
 }
 
 export function contentParagraphs(block: ContentBlock): string[] {
@@ -371,6 +409,13 @@ async function hoverIntroRow(sphere: string, point: string, locale: string) {
   });
 }
 
+function withoutForeignVideo(block: ContentBlock, fromLocale: string, wantLocale: string): ContentBlock | null {
+  if (fromLocale === wantLocale) return block;
+  if (block.type !== "plain" || !block.videoUrl) return block;
+  const stripped = { ...block, videoUrl: undefined };
+  return isMeaningfulContent(stripped) ? stripped : null;
+}
+
 /** Expert hover copy for a sphere or gold point. Empty until filled. */
 export async function getHoverIntro(sphere: string, point: string, locale: string): Promise<ContentBlock | null> {
   const locales = locale === "en" ? ["en"] : [locale, "en"];
@@ -380,10 +425,18 @@ export async function getHoverIntro(sphere: string, point: string, locale: strin
       const row = await hoverIntroRow(sphere, slot, loc);
       if (!row) continue;
       const block = parseInterpretationRow(row);
-      if (isMeaningfulContent(block)) return block;
+      const scoped = withoutForeignVideo(block, loc, locale);
+      if (isMeaningfulContent(scoped)) return scoped;
     }
   }
   return null;
+}
+
+/** Greeting clip for this interface language only — never falls back to another locale. */
+export async function getGreetingVideoUrl(locale: string): Promise<string> {
+  const row = await hoverIntroRow(GREETING_VIDEO_SPHERE, GREETING_VIDEO_POINT, locale);
+  if (!row) return "";
+  return videoUrlFromBody(row.body);
 }
 
 const EMPTY_PLAIN = JSON.stringify({ paragraphs: [""] });

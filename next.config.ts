@@ -7,6 +7,11 @@ const nextConfig: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
   eslint: { ignoreDuringBuilds: true },
+  experimental: {
+    serverActions: {
+      bodySizeLimit: "64mb"
+    }
+  },
   async redirects() {
     return [
       { source: "/:locale/v2", destination: "/:locale", permanent: true },

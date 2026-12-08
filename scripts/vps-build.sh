@@ -5,6 +5,7 @@ set -a
 # shellcheck disable=SC1091
 source /etc/soul-star.env
 set +a
+mkdir -p /root/soul-star/uploads/hover-video
 npm ci --include=dev
 npx prisma generate
 npx prisma db push

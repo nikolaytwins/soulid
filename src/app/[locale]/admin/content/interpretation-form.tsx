@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import type { EditableInterpretation } from "@/lib/domain/content";
+import { HoverVideoField } from "@/components/admin/HoverVideoField";
 import { saveInterpretationAction } from "../actions";
 import { ClearReadingButton } from "./clear-reading";
 
@@ -130,6 +131,21 @@ export function InterpretationForm({
         {variant === "intro" ? t("contentHoverIntroText") : t("contentText")}
         <textarea name="text" defaultValue={edit.text} rows={variant === "intro" ? 10 : 12} className={field} />
       </label>
+
+      {variant === "intro" ? (
+        <div className="mt-3">
+          <HoverVideoField
+            currentUrl={edit.videoUrl}
+            labels={{
+              video: t("contentHoverIntroVideo"),
+              choose: t("contentHoverIntroVideoChoose"),
+              replace: t("contentHoverIntroVideoReplace"),
+              remove: t("contentHoverIntroVideoRemove"),
+              hint: t("contentHoverIntroVideoHint")
+            }}
+          />
+        </div>
+      ) : null}
 
       <div className="mt-4 flex flex-wrap items-center gap-4">
         <button type="submit" disabled={pending} className={saveBtn}>

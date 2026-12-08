@@ -187,12 +187,22 @@ export async function saveInterpretationAction(form: FormData): Promise<{
   const empty = { ok: false as const, sync: { auto: [] as string[], kept: [] as string[], fail: [] as string[] } };
   const admin = await requireAdmin();
   if (!admin) return empty;
-  const { serializePlainBody } = await import("@/lib/domain/content");
+  const { serializePlainBody, videoUrlFromBody } = await import("@/lib/domain/content");
+  const { HOVER_INTRO_ARCANA } = await import("@/lib/engine");
+  const { nextHoverVideoUrl } = await import("@/lib/media/hover-video");
   const { syncAutoTranslations } = await import("@/lib/domain/sync-translations");
   const title = String(form.get("title") ?? "");
-  const body = serializePlainBody(String(form.get("text") ?? ""));
   const current = await prisma.interpretation.findUnique({ where: { id: String(form.get("id")) } });
   if (!current) return empty;
+  let videoUrl = videoUrlFromBody(current.body);
+  try {
+    if (current.arcanaValue === HOVER_INTRO_ARCANA) {
+      videoUrl = await nextHoverVideoUrl(form, videoUrl);
+    }
+  } catch {
+    return empty;
+  }
+  const body = serializePlainBody(String(form.get("text") ?? ""), { videoUrl });
   await prisma.interpretation.update({
     where: { id: current.id },
     data: {
@@ -219,12 +229,14 @@ export async function saveHoverIntroAction(form: FormData): Promise<{
   ok: boolean;
   title: string;
   paragraphs: string[];
+  videoUrl: string;
 }> {
-  const empty = { ok: false as const, title: "", paragraphs: [] as string[] };
+  const empty = { ok: false as const, title: "", paragraphs: [] as string[], videoUrl: "" };
   const admin = await requireAdmin();
   if (!admin) return empty;
-  const { serializePlainBody, parseEditableBody } = await import("@/lib/domain/content");
+  const { serializePlainBody, parseEditableBody, videoUrlFromBody } = await import("@/lib/domain/content");
   const { HOVER_INTRO_ARCANA } = await import("@/lib/engine");
+  const { nextHoverVideoUrl } = await import("@/lib/media/hover-video");
   const { syncAutoTranslations } = await import("@/lib/domain/sync-translations");
   const sphere = String(form.get("sphere") ?? "").trim();
   const point = String(form.get("point") ?? "").trim();
@@ -232,7 +244,16 @@ export async function saveHoverIntroAction(form: FormData): Promise<{
   const locale = localeRaw === "en" || localeRaw === "ar" ? localeRaw : "ru";
   if (!sphere || !point) return empty;
   const title = String(form.get("title") ?? "");
-  const body = serializePlainBody(String(form.get("text") ?? ""));
+  const existing = await prisma.interpretation.findUnique({
+    where: { sphere_point_arcanaValue_locale: { sphere, point, arcanaValue: HOVER_INTRO_ARCANA, locale } }
+  });
+  let videoUrl = "";
+  try {
+    videoUrl = await nextHoverVideoUrl(form, existing ? videoUrlFromBody(existing.body) : "");
+  } catch {
+    return empty;
+  }
+  const body = serializePlainBody(String(form.get("text") ?? ""), { videoUrl });
   await prisma.interpretation.upsert({
     where: {
       sphere_point_arcanaValue_locale: { sphere, point, arcanaValue: HOVER_INTRO_ARCANA, locale }
@@ -283,7 +304,67 @@ export async function saveHoverIntroAction(form: FormData): Promise<{
     revalidatePath(`/${loc}/star`, "layout");
   }
   revalidateCatalog();
-  return { ok: true, title, paragraphs };
+  return { ok: true, title, paragraphs, videoUrl };
+}
+
+export async function saveGreetingVideoAction(form: FormData): Promise<{ ok: boolean; videoUrl: string }> {
+  const empty = { ok: false as const, videoUrl: "" };
+  const admin = await requireAdmin();
+  if (!admin) return empty;
+  const { serializePlainBody, parseEditableBody, videoUrlFromBody } = await import("@/lib/domain/content");
+  const { GREETING_VIDEO_POINT, GREETING_VIDEO_SPHERE, HOVER_INTRO_ARCANA } = await import("@/lib/engine");
+  const { nextHoverVideoUrl } = await import("@/lib/media/hover-video");
+  const localeRaw = String(form.get("locale") ?? "ru");
+  const locale = localeRaw === "en" || localeRaw === "ar" ? localeRaw : "ru";
+  const existing = await prisma.interpretation.findUnique({
+    where: {
+      sphere_point_arcanaValue_locale: {
+        sphere: GREETING_VIDEO_SPHERE,
+        point: GREETING_VIDEO_POINT,
+        arcanaValue: HOVER_INTRO_ARCANA,
+        locale
+      }
+    }
+  });
+  let videoUrl = "";
+  try {
+    videoUrl = await nextHoverVideoUrl(form, existing ? videoUrlFromBody(existing.body) : "");
+  } catch {
+    return empty;
+  }
+  const text = existing ? parseEditableBody(existing.contentType, existing.body).text : "";
+  const body = serializePlainBody(text, { videoUrl });
+  await prisma.interpretation.upsert({
+    where: {
+      sphere_point_arcanaValue_locale: {
+        sphere: GREETING_VIDEO_SPHERE,
+        point: GREETING_VIDEO_POINT,
+        arcanaValue: HOVER_INTRO_ARCANA,
+        locale
+      }
+    },
+    create: {
+      sphere: GREETING_VIDEO_SPHERE,
+      point: GREETING_VIDEO_POINT,
+      arcanaValue: HOVER_INTRO_ARCANA,
+      locale,
+      title: "",
+      body,
+      contentType: "plain",
+      isDemo: false,
+      origin: "manual"
+    },
+    update: {
+      body,
+      contentType: "plain",
+      isDemo: false,
+      origin: "manual"
+    }
+  });
+  for (const loc of ["ru", "en", "ar"] as const) {
+    revalidatePath(`/${loc}/star`, "layout");
+  }
+  return { ok: true, videoUrl };
 }
 
 function parseArcanaList(raw: string): number[] {

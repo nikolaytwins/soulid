@@ -1,14 +1,20 @@
+import { cookies } from "next/headers";
 import { getTranslations } from "next-intl/server";
 import { DobForm } from "@/components/landing/DobForm";
+import { LanguageGate } from "@/components/landing/LanguageGate";
 import { CornerFrame } from "@/components/v3/CornerFrame";
 import { V2MiniStar } from "@/components/v3/TriangleSvg";
 import { ZONE_TO_SPHERE } from "@/lib/engine";
+import { LANG_CHOSEN_COOKIE } from "@/lib/i18n/lang-chosen";
 import { V3_CARD, V3_FONT_DISPLAY, V3_GOLD, V3_MUTED, V3_RED } from "@/lib/v3";
 
 export default async function V3LandingPage() {
   const t = await getTranslations();
+  const jar = await cookies();
+  const needsLangGate = jar.get(LANG_CHOSEN_COOKIE)?.value !== "1";
   return (
     <main className="relative mx-auto max-w-[1320px] overflow-x-hidden px-[clamp(20px,3vw,48px)] pb-[max(6rem,env(safe-area-inset-bottom))]">
+      {needsLangGate ? <LanguageGate /> : null}
       <div className="relative flex flex-col items-stretch gap-8 pt-2 lg:flex-row-reverse lg:gap-10 lg:pt-4">
         <CornerFrame
           className="relative hidden min-h-[440px] min-w-0 overflow-visible p-[clamp(28px,4vw,48px)] lg:flex lg:flex-[1.2_1_480px] lg:flex-col"

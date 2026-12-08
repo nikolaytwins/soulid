@@ -45,14 +45,9 @@ const F = "Forum, serif";
 const HIT_FILL = "rgba(255,255,255,0.001)";
 const HIT_PE = { cursor: "pointer" as const, pointerEvents: "all" as const };
 
-function tipOn(tip: HoverTip | null, kind: HoverTip["kind"], extra?: Partial<HoverTip>) {
-  if (!tip || tip.kind !== kind) return false;
-  if (kind === "inner" && extra && "zone" in extra && "slot" in extra) {
-    return tip.kind === "inner" && tip.zone === extra.zone && tip.slot === extra.slot;
-  }
-  if (kind === "apex" && extra && "zone" in extra) return tip.kind === "apex" && tip.zone === extra.zone;
-  if (kind === "bridge" && extra && "j" in extra) return tip.kind === "bridge" && tip.j === extra.j;
-  return kind === "mission";
+/** Tight pads so neighbouring arcana do not steal the pointer. */
+function hitR(mobile: boolean, desktop: number) {
+  return mobile ? desktop * 1.15 : desktop;
 }
 
 function sphereLabelLines(name: string): string[] {
@@ -252,16 +247,13 @@ export function V2StarSvg(props: Props) {
           props.onHoverTip(null);
         }
       };
-      const innerOn = tipOn(props.hoverTip, "inner", { kind: "inner", zone: i, slot });
       top.push(
         h("circle", {
           key: K(),
           cx: p[0],
           cy: p[1],
-          r: innerOn ? 3.8 : 2.8,
-          fill: innerOn ? R : G,
-          stroke: innerOn ? "#FFFFFF" : "none",
-          strokeWidth: 0.8,
+          r: 2.8,
+          fill: G,
           opacity: lo,
           ...innerEv
         })
@@ -276,8 +268,8 @@ export function V2StarSvg(props: Props) {
                 y,
                 textAnchor: "middle",
                 dominantBaseline: "central",
-                fontSize: innerOn ? sz * 1.12 : sz,
-                fill: innerOn ? R : INK,
+                fontSize: sz,
+                fill: INK,
                 fontFamily: F,
                 ...innerEv
               },
@@ -290,7 +282,7 @@ export function V2StarSvg(props: Props) {
           key: K(),
           cx: p[0],
           cy: p[1],
-          r: 16,
+          r: hitR(mobile, 8),
           fill: HIT_FILL,
           pointerEvents: "all",
           ...innerEv
@@ -301,7 +293,7 @@ export function V2StarSvg(props: Props) {
           key: K(),
           cx: x,
           cy: y,
-          r: 18,
+          r: hitR(mobile, 11),
           fill: HIT_FILL,
           pointerEvents: "all",
           ...innerEv
@@ -362,18 +354,18 @@ export function V2StarSvg(props: Props) {
     const bridge = (["p23", "p34", "p45", "p51", "p12"] as const)[j];
     const spheres = props.star.bridges[bridge].spheres;
     const inA = props.activeSphere ? spheres.includes(props.activeSphere) : false;
-    const hl = tipOn(props.hoverTip, "bridge", { kind: "bridge", j }) || props.hoverPt === j || props.selectedPt === j;
+    const selected = props.selectedPt === j;
     const fatal = j === 2;
-    const r = hl ? 3.2 : inA ? 2.8 : 2.2;
-    const fill = hl ? R : G;
-    const common = { fill, stroke: hl ? "#FFFFFF" : "none", strokeWidth: 0.8, ...NP };
+    const r = selected || inA ? 2.8 : 2.2;
+    const fill = G;
+    const common = { fill, ...NP };
     el.push(
       fatal
         ? h("polygon", { key: K(), ...common, points: diamond(p[0], p[1], r * 1.35) })
         : h("circle", { key: K(), ...common, cx: p[0], cy: p[1], r })
     );
     const q = polar(INNER_ANGLES[j], 51);
-    const sz = (hl ? 12.5 : 11) * (mobile ? 1.1 : 1);
+    const sz = 11 * (mobile ? 1.1 : 1);
     const goldEv = {
       style: HIT_PE,
       onClick: () => {
@@ -415,7 +407,7 @@ export function V2StarSvg(props: Props) {
         key: K(),
         cx: p[0],
         cy: p[1],
-        r: 10,
+        r: hitR(mobile, 8),
         fill: HIT_FILL,
         ...goldEv
       })
@@ -425,7 +417,7 @@ export function V2StarSvg(props: Props) {
         key: K(),
         cx: q[0],
         cy: q[1],
-        r: 16,
+        r: hitR(mobile, 12),
         fill: HIT_FILL,
         ...goldEv
       })
@@ -435,7 +427,7 @@ export function V2StarSvg(props: Props) {
   goldHits.push(
     h("circle", {
       key: K(),
-      r: 20,
+      r: hitR(mobile, 14),
       fill: HIT_FILL,
       style: HIT_PE,
       onClick: () => {
@@ -460,7 +452,7 @@ export function V2StarSvg(props: Props) {
           y: 1,
           textAnchor: "middle",
           dominantBaseline: "central",
-          fontSize: tipOn(props.hoverTip, "mission") ? 28 : 24,
+          fontSize: 24,
           fill: R,
           fontFamily: F,
           style: HIT_PE,
@@ -540,22 +532,19 @@ export function V2StarSvg(props: Props) {
       style: HIT_PE
     };
 
-    const apexOn = tipOn(props.hoverTip, "apex", { kind: "apex", zone: i });
     el.push(
       h("circle", {
         key: K(),
         cx: p[0],
         cy: p[1],
-        r: apexOn ? 4.6 : st === "active" ? 3.8 : 3.3,
-        fill: apexOn || st === "active" ? R : G,
-        stroke: apexOn ? "#FFFFFF" : "none",
-        strokeWidth: 0.8,
+        r: st === "active" ? 3.8 : 3.3,
+        fill: st === "active" ? R : G,
         ...NP
       })
     );
     const q = polar(OUTER_ANGLES[i], 118);
-    el.push(h("circle", { key: K(), cx: p[0], cy: p[1], r: 20, fill: HIT_FILL, ...apexEv }));
-    el.push(h("circle", { key: K(), cx: q[0], cy: q[1], r: 24, fill: HIT_FILL, ...apexEv }));
+    el.push(h("circle", { key: K(), cx: p[0], cy: p[1], r: hitR(mobile, 10), fill: HIT_FILL, ...apexEv }));
+    el.push(h("circle", { key: K(), cx: q[0], cy: q[1], r: hitR(mobile, 14), fill: HIT_FILL, ...apexEv }));
     const nsz = 20 * (mobile ? 1.08 : 1);
     if (vis) {
       el.push(
@@ -567,7 +556,7 @@ export function V2StarSvg(props: Props) {
             y: q[1],
             textAnchor: "middle",
             dominantBaseline: "central",
-            fontSize: apexOn ? nsz * 1.12 : nsz,
+            fontSize: nsz,
             fill: R,
             fontFamily: F,
             ...apexEv
@@ -594,7 +583,7 @@ export function V2StarSvg(props: Props) {
           dominantBaseline: "central",
           fontSize: 6.1 * fs,
           letterSpacing: lines.length > 1 ? 0.3 : 0.7,
-          fill: apexOn || st === "active" ? R : INK,
+          fill: st === "active" ? R : INK,
           opacity: st === "locked" ? 0.45 : 1,
           fontFamily: F,
           ...apexEv

@@ -44,6 +44,9 @@ export function parseProfileFormat(raw: string | null | undefined): ProfileForma
 /** Expert-written hover explanation (not an arcana reading). */
 export const HOVER_INTRO_POINT = "hoverIntro" as const;
 export const HOVER_INTRO_ARCANA = 0;
+/** Greeting clip above the star — one file per locale. */
+export const GREETING_VIDEO_SPHERE = "starGreeting" as const;
+export const GREETING_VIDEO_POINT = "video" as const;
 
 export function isFatalBridgeId(id: string): id is typeof FATAL_BRIDGE_ID {
   return id === FATAL_BRIDGE_ID;

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import { saveHoverIntroAction } from "@/app/[locale]/admin/actions";
+import { HoverVideoField } from "@/components/admin/HoverVideoField";
 import { V3_FONT_DISPLAY, V3_INK, V3_MUTED, V3_RED } from "@/lib/v3";
 
 export function StarHoverPopup({
@@ -12,6 +13,7 @@ export function StarHoverPopup({
   hint,
   introTitle,
   introParas,
+  introVideoUrl,
   hasCustom,
   admin,
   locale,
@@ -28,6 +30,7 @@ export function StarHoverPopup({
   hint: string;
   introTitle: string;
   introParas: string[];
+  introVideoUrl: string;
   hasCustom: boolean;
   admin: boolean;
   locale: string;
@@ -36,7 +39,7 @@ export function StarHoverPopup({
   startInEdit: boolean;
   onUnpin: () => void;
   onEditStart: () => void;
-  onSaved: (next: { title: string; paragraphs: string[] }) => void;
+  onSaved: (next: { title: string; paragraphs: string[]; videoUrl: string }) => void;
 }) {
   const t = useTranslations("points");
   const boxRef = useRef<HTMLDivElement>(null);
@@ -50,6 +53,7 @@ export function StarHoverPopup({
   const savedBody = introParas.join("\n\n").trim();
   const bodyShown = savedBody || (hasCustom ? "" : hint.trim());
   const editText = savedBody || hint.trim();
+  const videoShown = introVideoUrl.trim();
 
   function startEdit() {
     if (!admin || idle) return;
@@ -91,8 +95,7 @@ export function StarHoverPopup({
     };
   }, [pinned, editing, onUnpin]);
 
-  function save() {
-    const data = new FormData();
+  function save(data: FormData) {
     data.set("sphere", slot.sphere);
     data.set("point", slot.point);
     data.set("locale", locale);
@@ -105,7 +108,7 @@ export function StarHoverPopup({
         setStatus(t("hoverSaveFailed"));
         return;
       }
-      onSaved({ title: res.title, paragraphs: res.paragraphs });
+      onSaved({ title: res.title, paragraphs: res.paragraphs, videoUrl: res.videoUrl });
       setEditing(false);
       setStatus(t("hoverSaved"));
     });
@@ -124,7 +127,11 @@ export function StarHoverPopup({
           color: V3_INK,
           borderTop: `1px solid ${V3_RED}`
         }}
-        onClick={admin && !editing && !idle ? startEdit : undefined}
+        onClick={(e) => {
+          if (!admin || editing || idle) return;
+          if ((e.target as HTMLElement).closest("video, input, button, a, label, form")) return;
+          startEdit();
+        }}
       >
         {admin ? (
           <span className="shrink-0 text-[11px] leading-snug" style={{ color: V3_MUTED }}>
@@ -136,7 +143,13 @@ export function StarHoverPopup({
             {t("hoverIdle")}
           </span>
         ) : editing && admin ? (
-          <>
+          <form
+            className="flex flex-col gap-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              save(new FormData(e.currentTarget));
+            }}
+          >
             {value ? (
               <span className="text-[13px] uppercase tracking-[0.16em]" style={{ color: V3_RED, fontFamily: V3_FONT_DISPLAY }}>
                 {value}
@@ -157,11 +170,20 @@ export function StarHoverPopup({
               className="min-h-[160px] w-full resize-y border border-[rgba(26,26,26,.15)] bg-white px-2 py-1.5 text-[13px] leading-snug"
               style={{ color: "#3A3532" }}
             />
+            <HoverVideoField
+              currentUrl={videoShown}
+              labels={{
+                video: t("hoverVideo"),
+                choose: t("hoverVideoChoose"),
+                replace: t("hoverVideoReplace"),
+                remove: t("hoverVideoRemove"),
+                hint: t("hoverVideoHint")
+              }}
+            />
             <div className="flex flex-wrap items-center gap-2">
               <button
-                type="button"
+                type="submit"
                 disabled={pending}
-                onClick={save}
                 className="min-h-9 px-3 text-xs font-semibold uppercase tracking-[0.08em] text-white disabled:opacity-60"
                 style={{ background: V3_RED, border: "none", cursor: "pointer" }}
               >
@@ -185,7 +207,7 @@ export function StarHoverPopup({
                 {status}
               </span>
             ) : null}
-          </>
+          </form>
         ) : (
           <>
             {value ? (
@@ -210,6 +232,16 @@ export function StarHoverPopup({
               <span className="whitespace-pre-line text-[13px] leading-snug" style={{ color: V3_MUTED }}>
                 {t("hoverTextPlaceholder")}
               </span>
+            ) : null}
+            {videoShown ? (
+              <video
+                src={videoShown}
+                controls
+                playsInline
+                preload="metadata"
+                className="w-full max-h-48 bg-black"
+                onClick={(e) => e.stopPropagation()}
+              />
             ) : null}
             {status ? (
               <span className="text-xs" style={{ color: V3_MUTED }}>

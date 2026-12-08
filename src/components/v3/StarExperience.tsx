@@ -15,6 +15,7 @@ import {
 } from "@/lib/engine";
 import { V2StarSvg, type HoverTip } from "./StarSvg";
 import { StarHoverPopup } from "./StarHoverPopup";
+import { StarGreetingVideo } from "@/components/star/StarGreetingVideo";
 import { hoverSlotForTip } from "@/lib/domain/hover-slot";
 import { V2LockIcon, V2MiniStar, V2TriangleSvg } from "./TriangleSvg";
 import { SphereArt } from "./SphereArt";
@@ -92,6 +93,7 @@ export function V3StarExperience({
   missionIntro = null,
   missionReading,
   patterns = [],
+  greetingVideoUrl = "",
   focusLatest,
   user,
   stars = []
@@ -107,6 +109,7 @@ export function V3StarExperience({
   missionIntro?: ContentBlock | null;
   missionReading: ArcReading | null;
   patterns?: PatternReading[];
+  greetingVideoUrl?: string;
   focusLatest?: boolean;
   user: { name?: string | null; email?: string | null; role?: string } | null;
   stars?: NavStar[];
@@ -135,7 +138,9 @@ export function V3StarExperience({
   const [hoverOk, setHoverOk] = useState(false);
   const isAdmin = user?.role === "admin";
   const [pinnedTip, setPinnedTip] = useState<HoverTip | null>(null);
-  const [introOverrides, setIntroOverrides] = useState<Record<string, { title: string; paragraphs: string[] }>>({});
+  const [introOverrides, setIntroOverrides] = useState<
+    Record<string, { title: string; paragraphs: string[]; videoUrl?: string }>
+  >({});
   const [nameOverrides, setNameOverrides] = useState<Record<string, string>>({});
   const hoverClearRef = useRef<number | null>(null);
 
@@ -545,7 +550,15 @@ export function V3StarExperience({
   function introForTip(tip: HoverTip): ContentBlock | null {
     const slot = hoverSlotForTip(tip);
     const override = introOverrides[`${slot.sphere}:${slot.point}`];
-    if (override) return { type: "plain", title: override.title, paragraphs: override.paragraphs, isDemo: false };
+    if (override) {
+      return {
+        type: "plain",
+        title: override.title,
+        paragraphs: override.paragraphs,
+        videoUrl: override.videoUrl,
+        isDemo: false
+      };
+    }
     if (tip.kind === "apex") return sphereIntros[ZONE_TO_SPHERE[tip.zone]] ?? null;
     if (tip.kind === "inner") {
       const sphere = ZONE_TO_SPHERE[tip.zone];
@@ -638,8 +651,10 @@ export function V3StarExperience({
             : t("starPage.ancestralProgramsPart");
     const introTitle = titleIfNotGeometry(intro?.title ?? "", geometry);
     const introParas = intro ? introParagraphs(intro) : [];
+    const introVideoUrl = intro?.type === "plain" ? intro.videoUrl?.trim() ?? "" : "";
     const slot = tip ? hoverSlotForTip(tip) : { sphere: "", point: "" };
-    const hasCustom = Boolean(introOverrides[`${slot.sphere}:${slot.point}`]) || Boolean(introTitle || introParas.length);
+    const hasCustom =
+      Boolean(introOverrides[`${slot.sphere}:${slot.point}`]) || Boolean(introTitle || introParas.length || introVideoUrl);
     return (
       <StarHoverPopup
         idle={idle}
@@ -648,6 +663,7 @@ export function V3StarExperience({
         hint={hint}
         introTitle={introTitle}
         introParas={introParas}
+        introVideoUrl={introVideoUrl}
         hasCustom={hasCustom}
         admin={isAdmin}
         locale={model.locale}
@@ -935,6 +951,7 @@ export function V3StarExperience({
               <LegendDot dashed label={t("v2.nextLegend")} />
             </div>
           </div>
+          <StarGreetingVideo locale={model.locale} videoUrl={greetingVideoUrl} admin={isAdmin} />
           <div className="relative w-full">{starBlock}</div>
         </CornerFrame>
 
@@ -1774,7 +1791,7 @@ function AncestralPanel({
         </span>
         <span className="font-[Forum,serif] text-[28px] font-medium leading-tight">{t("points.ancestral")}</span>
       </div>
-      {intro && (intro.title.trim() || introParas.length > 0) ? (
+      {intro && (intro.title.trim() || introParas.length > 0 || (intro.type === "plain" && intro.videoUrl)) ? (
         <div className="flex flex-col gap-2 border-b border-[rgba(185,147,83,.35)] pb-3">
           {intro.title.trim() ? (
             <span className="text-[18px] leading-tight" style={{ fontFamily: V3_FONT_DISPLAY }}>
@@ -1785,6 +1802,9 @@ function AncestralPanel({
             <span className="whitespace-pre-line text-pretty text-base leading-[1.75] text-[#5B5566]">
               {introParas.join("\n\n")}
             </span>
+          ) : null}
+          {intro.type === "plain" && intro.videoUrl ? (
+            <video src={intro.videoUrl} controls playsInline preload="metadata" className="w-full max-h-48 bg-black" />
           ) : null}
         </div>
       ) : null}
@@ -1827,7 +1847,7 @@ function FatalPanel({
         </span>
         <span className="font-[Forum,serif] text-[28px] font-medium leading-tight">{t("points.fatal")}</span>
       </div>
-      {intro && (intro.title.trim() || introParas.length > 0) ? (
+      {intro && (intro.title.trim() || introParas.length > 0 || (intro.type === "plain" && intro.videoUrl)) ? (
         <div className="flex flex-col gap-2 border-b border-[rgba(185,147,83,.35)] pb-3">
           {intro.title.trim() ? (
             <span className="text-[18px] leading-tight" style={{ fontFamily: V3_FONT_DISPLAY }}>
@@ -1838,6 +1858,9 @@ function FatalPanel({
             <span className="whitespace-pre-line text-pretty text-base leading-[1.75] text-[#5B5566]">
               {introParas.join("\n\n")}
             </span>
+          ) : null}
+          {intro.type === "plain" && intro.videoUrl ? (
+            <video src={intro.videoUrl} controls playsInline preload="metadata" className="w-full max-h-48 bg-black" />
           ) : null}
         </div>
       ) : null}

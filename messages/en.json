@@ -38,6 +38,11 @@
   "starPage": {
     "eyebrow": "YOUR PERSONAL STAR",
     "yourStar": "Your star",
+    "greetingTitle": "Watch the greeting video",
+    "greetingVideo": "Greeting video",
+    "greetingVideoHint": "This video is only for {locale}. Switch the language in the header to upload a different one.",
+    "greetingSaved": "Video saved",
+    "greetingSaveFailed": "Could not save the video",
     "title": "A map of your unique energy",
     "lead": "The star has five spheres and the Soul Mission at the centre. The first sphere is fully open. In the others, one arcana is free — the rest unlock after payment.",
     "nextPreviewHint": "One arcana is already free to read",
@@ -139,7 +144,12 @@
     "hoverSaved": "Saved",
     "hoverSaveFailed": "Could not save",
     "hoverTitlePlaceholder": "Title",
-    "hoverTextPlaceholder": "Explanation text"
+    "hoverTextPlaceholder": "Explanation text",
+    "hoverVideo": "Video",
+    "hoverVideoChoose": "Upload video",
+    "hoverVideoReplace": "Replace video",
+    "hoverVideoRemove": "Remove video",
+    "hoverVideoHint": "For this language only (ru / en / ar). mp4, webm or mov, up to 64 MB"
   },
   "offer": {
     "nextEyebrow": "NEXT SPHERE · {n} OF 5",
@@ -527,6 +537,11 @@
     "contentHoverIntro": "Explanation",
     "contentHoverIntroEyebrow": "Explanation",
     "contentHoverIntroText": "Explanation text",
+    "contentHoverIntroVideo": "Explanation video",
+    "contentHoverIntroVideoChoose": "Upload video",
+    "contentHoverIntroVideoReplace": "Replace video",
+    "contentHoverIntroVideoRemove": "Remove video",
+    "contentHoverIntroVideoHint": "Video for the selected language tab only. mp4, webm or mov, up to 64 MB",
     "contentLeadHoverIntro": "Write a hover explanation for each sphere and each gold point. It pops up on the star and does not replace the arcana reading.",
     "contentHoverIntroOnPoint": "Hover explanation",
     "contentHoverIntroOnPointLead": "This text appears when hovering this gold point on the star. Not tied to an arcana.",

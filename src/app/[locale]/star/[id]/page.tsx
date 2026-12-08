@@ -12,7 +12,7 @@ import { loadPatternReadings } from "@/lib/domain/patterns";
 import { SHOW_COMBINATIONS } from "@/lib/domain/features";
 import { V3StarExperience } from "@/components/v3/StarExperience";
 import { V3ChildMatrixExperience } from "@/components/v3/ChildMatrixExperience";
-import { getHoverIntro, getInterpretation } from "@/lib/domain/content";
+import { getGreetingVideoUrl, getHoverIntro, getInterpretation } from "@/lib/domain/content";
 import {
   ANCESTRAL_BRIDGE_IDS,
   ANCESTRAL_CONTENT_SPHERE,
@@ -98,7 +98,7 @@ export default async function StarPage({
   );
   const fatalReadings = await loadFatalArcs(model.star, locale, { fatal: t("fatal") }, model.fatalUnlocked);
   const INNER_HOVER = ["innerLeft", "innerRight", "innerBottom"] as const;
-  const [ancestralIntroEntries, fatalIntro, sphereIntroEntries, innerIntroEntries, missionIntro] = await Promise.all([
+  const [ancestralIntroEntries, fatalIntro, sphereIntroEntries, innerIntroEntries, missionIntro, greetingVideoUrl] = await Promise.all([
     Promise.all(
       ANCESTRAL_BRIDGE_IDS.map(async (bridge) => [bridge, await getHoverIntro(ANCESTRAL_CONTENT_SPHERE, bridge, locale)] as const)
     ),
@@ -109,7 +109,8 @@ export default async function StarPage({
         INNER_HOVER.map(async (point) => [id, point, await getHoverIntro(id, point, locale)] as const)
       )
     ),
-    getHoverIntro("soulMission", HOVER_INTRO_POINT, locale)
+    getHoverIntro("soulMission", HOVER_INTRO_POINT, locale),
+    getGreetingVideoUrl(locale)
   ]);
   const ancestralIntros = Object.fromEntries(ancestralIntroEntries);
   const sphereIntros = Object.fromEntries(sphereIntroEntries);
@@ -154,6 +155,7 @@ export default async function StarPage({
       missionIntro={missionIntro}
       missionReading={missionReading}
       patterns={patterns}
+      greetingVideoUrl={greetingVideoUrl}
       focusLatest={paid === "1"}
       stars={stars}
       user={user}

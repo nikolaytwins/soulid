@@ -38,6 +38,11 @@
   "starPage": {
     "eyebrow": "نجمتك الشخصية",
     "yourStar": "نجمتك",
+    "greetingTitle": "شاهد فيديو الترحيب",
+    "greetingVideo": "فيديو الترحيب",
+    "greetingVideoHint": "هذا الفيديو للغة «{locale}» فقط. بدّل اللغة في الأعلى لتحميل فيديو آخر.",
+    "greetingSaved": "تم حفظ الفيديو",
+    "greetingSaveFailed": "تعذر حفظ الفيديو",
     "title": "خريطة طاقتك الفريدة",
     "lead": "تتكوّن خريطتك من خمس مجالات، وتتوسطها مهمة الروح. المجال الأول مفتوح بالكامل. في الباقي أركان واحد مجاني — والباقي بعد الدفع.",
     "nextPreviewHint": "أركان واحد متاح للقراءة مجانًا",
@@ -139,7 +144,12 @@
     "hoverSaved": "تم الحفظ",
     "hoverSaveFailed": "تعذر الحفظ",
     "hoverTitlePlaceholder": "العنوان",
-    "hoverTextPlaceholder": "نص الشرح"
+    "hoverTextPlaceholder": "نص الشرح",
+    "hoverVideo": "فيديو",
+    "hoverVideoChoose": "تحميل فيديو",
+    "hoverVideoReplace": "استبدال الفيديو",
+    "hoverVideoRemove": "إزالة الفيديو",
+    "hoverVideoHint": "لهذه اللغة فقط (ru / en / ar). mp4 أو webm أو mov، حتى 64 ميجابايت"
   },
   "offer": {
     "nextEyebrow": "المجال التالي · {n} من 5",
@@ -527,6 +537,11 @@
     "contentHoverIntro": "الشرح",
     "contentHoverIntroEyebrow": "الشرح",
     "contentHoverIntroText": "نص الشرح",
+    "contentHoverIntroVideo": "فيديو الشرح",
+    "contentHoverIntroVideoChoose": "تحميل فيديو",
+    "contentHoverIntroVideoReplace": "استبدال الفيديو",
+    "contentHoverIntroVideoRemove": "إزالة الفيديو",
+    "contentHoverIntroVideoHint": "الفيديو للغة المحددة في التبويب فقط. mp4 أو webm أو mov، حتى 64 ميجابايت",
     "contentLeadHoverIntro": "يُكتب شرح التمرير لكل مجال ولكل نقطة ذهبية. يظهر على النجمة ولا يحل محل تفسير الأركان.",
     "contentHoverIntroOnPoint": "الشرح عند التمرير",
     "contentHoverIntroOnPointLead": "يظهر هذا النص عند التمرير فوق هذه النقطة الذهبية. غير مرتبط بأركان.",

@@ -6,12 +6,13 @@ import { Link, usePathname } from "@/i18n/routing";
 import { signOutAction } from "@/app/[locale]/auth-actions";
 import { StarsMenu } from "@/components/layout/StarsMenu";
 import type { NavStar } from "@/lib/domain/nav-stars";
+import { writeLangChosenCookies } from "@/lib/i18n/lang-chosen";
 import { V3_BTN_RED, V3_FAINT, V3_FONT_DISPLAY, V3_GOLD, V3_INK, V3_MUTED } from "@/lib/v3";
 
 const LOCALES = [
-  { id: "ru", label: "RU" },
-  { id: "en", label: "EN" },
-  { id: "ar", label: "AR" }
+  { id: "ru", label: "RU", dir: "ltr" as const },
+  { id: "en", label: "EN", dir: "ltr" as const },
+  { id: "ar", label: "العربية", dir: "rtl" as const }
 ] as const;
 
 export function V3UserCluster({
@@ -45,10 +46,14 @@ export function V3UserCluster({
             key={l.id}
             href={pathname}
             locale={l.id}
+            dir={l.dir}
+            onClick={() => writeLangChosenCookies(l.id)}
             className="min-h-9 min-w-8 px-1.5 py-1.5 no-underline sm:min-h-0 sm:px-2 sm:py-1"
             style={{
               background: locale === l.id ? V3_INK : "transparent",
-              color: locale === l.id ? "#FFFFFF" : V3_FAINT
+              color: locale === l.id ? "#FFFFFF" : V3_FAINT,
+              fontFamily: l.id === "ar" ? "'IBM Plex Sans Arabic', sans-serif" : undefined,
+              fontSize: l.id === "ar" ? 13 : undefined
             }}
           >
             {l.label}
