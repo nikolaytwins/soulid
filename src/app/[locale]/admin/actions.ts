@@ -311,54 +311,8 @@ export async function saveLocaleVideoAction(form: FormData): Promise<{ ok: boole
   const empty = { ok: false as const, videoUrl: "", locale: "ru" };
   const admin = await requireAdmin();
   if (!admin) return empty;
-  const { serializePlainBody, parseEditableBody, videoUrlFromBody } = await import("@/lib/domain/content");
-  const { GREETING_VIDEO_POINT, GREETING_VIDEO_SPHERE, HOVER_INTRO_ARCANA } = await import("@/lib/engine");
-  const { nextHoverVideoUrl } = await import("@/lib/media/hover-video");
-  const localeRaw = String(form.get("locale") ?? "ru");
-  const locale = localeRaw === "en" || localeRaw === "ar" ? localeRaw : "ru";
-  const sphere = String(form.get("sphere") ?? "").trim() || GREETING_VIDEO_SPHERE;
-  const point = String(form.get("point") ?? "").trim() || GREETING_VIDEO_POINT;
-  const existing = await prisma.interpretation.findUnique({
-    where: {
-      sphere_point_arcanaValue_locale: { sphere, point, arcanaValue: HOVER_INTRO_ARCANA, locale }
-    }
-  });
-  let videoUrl = "";
-  try {
-    videoUrl = await nextHoverVideoUrl(form, existing ? videoUrlFromBody(existing.body) : "");
-  } catch {
-    return { ...empty, locale };
-  }
-  const text = existing ? parseEditableBody(existing.contentType, existing.body).text : "";
-  const title = existing?.title ?? "";
-  const body = serializePlainBody(text, { videoUrl });
-  await prisma.interpretation.upsert({
-    where: {
-      sphere_point_arcanaValue_locale: { sphere, point, arcanaValue: HOVER_INTRO_ARCANA, locale }
-    },
-    create: {
-      sphere,
-      point,
-      arcanaValue: HOVER_INTRO_ARCANA,
-      locale,
-      title,
-      body,
-      contentType: "plain",
-      isDemo: false,
-      origin: "manual"
-    },
-    update: {
-      body,
-      contentType: "plain",
-      isDemo: false,
-      origin: "manual"
-    }
-  });
-  for (const loc of ["ru", "en", "ar"] as const) {
-    revalidatePath(`/${loc}`);
-    revalidatePath(`/${loc}/star`, "layout");
-  }
-  return { ok: true, videoUrl, locale };
+  const { persistLocaleVideo } = await import("@/lib/media/persist-locale-video");
+  return persistLocaleVideo(form);
 }
 
 export async function saveGreetingVideoAction(form: FormData): Promise<{ ok: boolean; videoUrl: string }> {

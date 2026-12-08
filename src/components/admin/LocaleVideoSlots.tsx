@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useTransition, type DragEvent } from "react";
 import { useTranslations } from "next-intl";
-import { loadLocaleVideosAction, saveLocaleVideoAction } from "@/app/[locale]/admin/actions";
+import { loadLocaleVideosAction } from "@/app/[locale]/admin/actions";
 import { V3_GOLD, V3_MUTED, V3_RED } from "@/lib/v3";
 
 const LANGS = [
@@ -12,12 +12,63 @@ const LANGS = [
 ];
 
 const ACCEPT = "video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov,.m4v";
+const MAX_BYTES = 64 * 1024 * 1024;
 
 type Urls = { ru: string; en: string; ar: string };
+type Lang = "ru" | "en" | "ar";
+type Progress = { locale: Lang; percent: number; phase: "upload" | "save" | "remove"; name?: string };
 
 function isVideoFile(file: File) {
   const name = file.name.toLowerCase();
   return file.type.startsWith("video/") || /\.(mp4|webm|mov|m4v)$/.test(name);
+}
+
+function postLocaleVideo(
+  data: FormData,
+  onProgress: (percent: number) => void,
+  onUploaded: () => void
+): Promise<{ ok: boolean; videoUrl: string }> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", "/api/admin/locale-video");
+    xhr.responseType = "json";
+    xhr.upload.onprogress = (event) => {
+      if (!event.lengthComputable) return;
+      onProgress(Math.min(99, Math.round((event.loaded / event.total) * 100)));
+    };
+    xhr.upload.onload = () => onUploaded();
+    xhr.onload = () => {
+      const body = xhr.response as { ok?: boolean; videoUrl?: string } | null;
+      if (xhr.status >= 200 && xhr.status < 300 && body?.ok) {
+        resolve({ ok: true, videoUrl: body.videoUrl ?? "" });
+        return;
+      }
+      reject(new Error("save_failed"));
+    };
+    xhr.onerror = () => reject(new Error("network"));
+    xhr.onabort = () => reject(new Error("aborted"));
+    xhr.send(data);
+  });
+}
+
+function VideoProgress({ percent, label }: { percent: number; label: string }) {
+  return (
+    <div className="flex w-full flex-col items-center gap-1.5">
+      <span className="text-[12px] font-semibold" style={{ color: V3_RED }}>
+        {label}
+      </span>
+      <div className="relative h-1.5 w-full overflow-hidden" style={{ background: "rgba(185,147,83,.28)" }}>
+        <div
+          style={{
+            width: `${Math.max(percent, 4)}%`,
+            height: "100%",
+            background: V3_RED,
+            transition: "width 120ms linear"
+          }}
+        />
+      </div>
+    </div>
+  );
 }
 
 export function LocaleVideoSlots({
@@ -36,8 +87,9 @@ export function LocaleVideoSlots({
   const t = useTranslations("admin");
   const [urls, setUrls] = useState<Urls>(initialUrls ?? { ru: "", en: "", ar: "" });
   const [over, setOver] = useState<string | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
+  const [progress, setProgress] = useState<Progress | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [, start] = useTransition();
 
   useEffect(() => {
@@ -56,9 +108,14 @@ export function LocaleVideoSlots({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- load once per slot
   }, [sphere, point]);
 
-  function upload(locale: "ru" | "en" | "ar", file: File | null, remove = false) {
+  async function upload(locale: Lang, file: File | null, remove = false) {
+    if (progress) return;
     if (file && !isVideoFile(file)) {
       setError(t("videoBadType"));
+      return;
+    }
+    if (file && file.size > MAX_BYTES) {
+      setError(t("videoTooLarge"));
       return;
     }
     const data = new FormData();
@@ -68,11 +125,26 @@ export function LocaleVideoSlots({
     if (remove) data.set("removeVideo", "1");
     if (file) data.set("video", file);
     setError(null);
-    setBusy(locale);
-    start(async () => {
-      const res = await saveLocaleVideoAction(data);
-      setBusy(null);
-      if (!res?.ok) {
+    setNotice(null);
+    setProgress({
+      locale,
+      percent: file ? 1 : 100,
+      phase: file ? "upload" : "remove",
+      name: file?.name
+    });
+    try {
+      const res = await postLocaleVideo(
+        data,
+        (percent) => {
+          setProgress((prev) => (prev?.locale === locale && prev.phase === "upload" ? { ...prev, percent } : prev));
+        },
+        () => {
+          setProgress((prev) =>
+            prev?.locale === locale && prev.phase === "upload" ? { ...prev, percent: 100, phase: "save" } : prev
+          );
+        }
+      );
+      if (!res.ok) {
         setError(t("videoSaveFailed"));
         return;
       }
@@ -81,15 +153,20 @@ export function LocaleVideoSlots({
         onChange?.(next);
         return next;
       });
-    });
+      setNotice(remove ? t("videoRemoved") : t("videoUploaded"));
+    } catch {
+      setError(t("videoSaveFailed"));
+    } finally {
+      setProgress(null);
+    }
   }
 
-  function onDrop(locale: "ru" | "en" | "ar", e: DragEvent) {
+  function onDrop(locale: Lang, e: DragEvent) {
     e.preventDefault();
     e.stopPropagation();
     setOver(null);
     const file = e.dataTransfer.files?.[0];
-    if (file) upload(locale, file);
+    if (file) void upload(locale, file);
   }
 
   return (
@@ -101,48 +178,63 @@ export function LocaleVideoSlots({
       {LANGS.map((lang) => {
         const url = urls[lang.id];
         const dragging = over === lang.id;
+        const current = progress?.locale === lang.id ? progress : null;
+        const busy = Boolean(progress);
+        const label =
+          current?.phase === "upload"
+            ? t("videoUploading", { percent: current.percent, name: current.name ?? "" })
+            : current?.phase === "save"
+              ? t("videoSaving")
+              : current?.phase === "remove"
+                ? t("videoRemoving")
+                : t("videoDropHint");
         return (
           <div key={lang.id} className="flex flex-col gap-1.5">
             <label
               onDragEnter={(e) => {
                 e.preventDefault();
-                setOver(lang.id);
+                if (!busy) setOver(lang.id);
               }}
               onDragOver={(e) => {
                 e.preventDefault();
-                setOver(lang.id);
+                if (!busy) setOver(lang.id);
               }}
               onDragLeave={() => setOver(null)}
               onDrop={(e) => onDrop(lang.id, e)}
               className="flex min-h-12 cursor-pointer flex-col items-center justify-center gap-0.5 px-3 py-2 text-center"
               style={{
-                border: `1px dashed ${dragging ? V3_RED : V3_GOLD}`,
-                background: dragging ? "rgba(225,32,32,.06)" : "rgba(255,255,255,.72)",
-                color: V3_MUTED
+                border: `1px dashed ${current ? V3_RED : dragging ? V3_RED : V3_GOLD}`,
+                background: current || dragging ? "rgba(225,32,32,.06)" : "rgba(255,255,255,.72)",
+                color: V3_MUTED,
+                pointerEvents: busy ? "none" : undefined,
+                opacity: busy && !current ? 0.55 : 1
               }}
             >
               <span className="text-[13px] font-semibold" style={{ color: "#1A1A1A" }}>
                 {t(lang.labelKey)}
               </span>
-              <span className="text-[11px]">{t("videoDropHint")}</span>
+              {current ? (
+                <VideoProgress
+                  percent={current.phase === "upload" ? current.percent : 100}
+                  label={label}
+                />
+              ) : (
+                <span className="text-[11px]">{t("videoDropHint")}</span>
+              )}
               <input
                 type="file"
                 accept={ACCEPT}
                 form=""
                 className="sr-only"
-                disabled={busy === lang.id}
+                disabled={busy}
                 onChange={(e) => {
                   const file = e.target.files?.[0];
                   e.target.value = "";
-                  if (file) upload(lang.id, file);
+                  if (file) void upload(lang.id, file);
                 }}
               />
             </label>
-            {busy === lang.id ? (
-              <span className="text-[11px]" style={{ color: V3_MUTED }}>
-                …
-              </span>
-            ) : url ? (
+            {url && !current ? (
               <div className="flex flex-col gap-1">
                 <video
                   src={url}
@@ -155,9 +247,10 @@ export function LocaleVideoSlots({
                   <span>{t("videoUploaded")}</span>
                   <button
                     type="button"
-                    onClick={() => upload(lang.id, null, true)}
-                    className="bg-transparent p-0 text-[11px] underline"
-                    style={{ color: V3_RED, cursor: "pointer", border: "none" }}
+                    onClick={() => void upload(lang.id, null, true)}
+                    disabled={busy}
+                    className="bg-transparent p-0 text-[11px] underline disabled:opacity-50"
+                    style={{ color: V3_RED, cursor: busy ? "default" : "pointer", border: "none" }}
                   >
                     {t("videoRemove")}
                   </button>
@@ -167,8 +260,13 @@ export function LocaleVideoSlots({
           </div>
         );
       })}
+      {notice && !error ? (
+        <span className="text-[12px] font-semibold" style={{ color: "#4B6B43" }}>
+          {notice}
+        </span>
+      ) : null}
       {error ? (
-        <span className="text-[11px]" style={{ color: V3_RED }}>
+        <span className="text-[12px] font-semibold" style={{ color: V3_RED }}>
           {error}
         </span>
       ) : null}
