@@ -20,6 +20,12 @@ export type AncestralBridgeId = (typeof ANCESTRAL_BRIDGE_IDS)[number];
 /** Content namespace for ancestral-program readings — one text per bridge, not per sphere. */
 export const ANCESTRAL_CONTENT_SPHERE = "ancestralPrograms" as const;
 
+/**
+ * All four ancestral points read one shared set of 22 texts and one hover note,
+ * stored under the first bridge. Each point still uses its own arcana value.
+ */
+export const ANCESTRAL_SHARED_POINT = "p12" as const satisfies AncestralBridgeId;
+
 export function isAncestralBridgeId(id: string): id is AncestralBridgeId {
   return (ANCESTRAL_BRIDGE_IDS as readonly string[]).includes(id);
 }

@@ -2,6 +2,7 @@ import { prisma } from "@/lib/db";
 import {
   ANCESTRAL_BRIDGE_IDS,
   ANCESTRAL_CONTENT_SPHERE,
+  ANCESTRAL_SHARED_POINT,
   CHILD_MATRIX_SPHERE,
   CHILD_TALENT_POINTS,
   CHILD_UPBRINGING_POINT,
@@ -14,6 +15,7 @@ import {
   SPHERE_IDS,
   ancestralLegacySlots,
   fatalLegacySlots,
+  isAncestralBridgeId,
   readingPointFor,
   type AncestralBridgeId,
   type SphereId
@@ -315,14 +317,14 @@ async function readAncestralInterpretation(params: {
   value: number;
   locale: string;
 }): Promise<ContentBlock | null> {
-  const canonical = await findInterpretation(ANCESTRAL_CONTENT_SPHERE, params.bridge, params.value, params.locale);
+  // One shared set for every ancestral point; only the arcana value differs.
+  const canonical = await findInterpretation(
+    ANCESTRAL_CONTENT_SPHERE,
+    ANCESTRAL_SHARED_POINT,
+    params.value,
+    params.locale
+  );
   if (isUsableReading(canonical) && canonical) return parseInterpretationRow(canonical);
-
-  for (const slot of ancestralLegacySlots(params.bridge)) {
-    const legacy = await findInterpretation(slot.sphere, slot.point, params.value, params.locale);
-    if (isUsableReading(legacy) && legacy) return parseInterpretationRow(legacy);
-  }
-
   return pendingReading(params.locale);
 }
 
@@ -417,7 +419,9 @@ function withoutForeignVideo(block: ContentBlock, fromLocale: string, wantLocale
 }
 
 /** Expert hover copy for a sphere or gold point. Empty until filled. */
-export async function getHoverIntro(sphere: string, point: string, locale: string): Promise<ContentBlock | null> {
+export async function getHoverIntro(sphere: string, rawPoint: string, locale: string): Promise<ContentBlock | null> {
+  // Ancestral points share one hover note.
+  const point = sphere === ANCESTRAL_CONTENT_SPHERE && isAncestralBridgeId(rawPoint) ? ANCESTRAL_SHARED_POINT : rawPoint;
   const locales = locale === "en" ? ["en"] : [locale, "en"];
   const points = point === HOVER_INTRO_POINT ? [HOVER_INTRO_POINT] : [point, HOVER_INTRO_POINT];
   for (const loc of locales) {

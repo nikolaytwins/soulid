@@ -2,9 +2,8 @@ import { prisma } from "@/lib/db";
 import { Link } from "@/i18n/routing";
 import { getTranslations } from "next-intl/server";
 import {
-  ANCESTRAL_BRIDGE_IDS,
-  ANCESTRAL_BRIDGE_SPHERES,
   ANCESTRAL_CONTENT_SPHERE,
+  ANCESTRAL_SHARED_POINT,
   CHILD_MATRIX_SPHERE,
   CHILD_TALENT_POINTS,
   CHILD_UPBRINGING_POINT,
@@ -17,7 +16,6 @@ import {
   isAncestralBridgeId,
   sharesApexReadings,
   sphereContentPoints,
-  type AncestralBridgeId
 } from "@/lib/engine";
 import { productName } from "@/lib/domain/catalog";
 import {
@@ -60,7 +58,8 @@ function isGoldDotSection(sphere: string): boolean {
 
 function allPointsFor(sphere: (typeof CONTENT_SPHERES)[number]): readonly string[] {
   if (sphere === "soulMission") return ["apex"];
-  if (sphere === ANCESTRAL_CONTENT_SPHERE) return ANCESTRAL_BRIDGE_IDS;
+  // All four ancestral points share one set of texts, edited here once.
+  if (sphere === ANCESTRAL_CONTENT_SPHERE) return [ANCESTRAL_SHARED_POINT];
   if (sphere === FATAL_CONTENT_SPHERE) return [FATAL_BRIDGE_ID];
   if (sphere === CHILD_MATRIX_SPHERE) return [...CHILD_TALENT_POINTS, CHILD_UPBRINGING_POINT];
   // Every point of these spheres reads the apex texts, so one set is edited here.
@@ -105,11 +104,6 @@ export default async function AdminContent({
           : id === CHILD_MATRIX_SPHERE
             ? t("childMatrixName")
           : (productName(products.find((p) => p.sphere === id) ?? { translations: [] }, uiLocale)?.name ?? id);
-
-  const ancestralPointLabel = (id: AncestralBridgeId) => {
-    const [a, b] = ANCESTRAL_BRIDGE_SPHERES[id];
-    return t("contentAncestralPair", { a: sphereName(a), b: sphereName(b) });
-  };
 
   const sphere = CONTENT_SPHERES.includes(sp.sphere as (typeof CONTENT_SPHERES)[number])
     ? (sp.sphere as (typeof CONTENT_SPHERES)[number])
@@ -191,7 +185,7 @@ export default async function AdminContent({
     point === CHILD_UPBRINGING_POINT
       ? t("contentUpbringing")
       : isAncestralBridgeId(point)
-        ? ancestralPointLabel(point)
+        ? t("contentPointAncestral")
         : sphere === FATAL_CONTENT_SPHERE || point === FATAL_BRIDGE_ID
           ? t("fatalErrorName")
           : sharesApexReadings(sphere) && point === "apex"
@@ -208,7 +202,7 @@ export default async function AdminContent({
 
   function pointPillLabel(id: string) {
     if (id === CHILD_UPBRINGING_POINT) return t("contentUpbringing");
-    if (isAncestralBridgeId(id)) return ancestralPointLabel(id);
+    if (isAncestralBridgeId(id)) return t("contentPointAncestral");
     if (id === FATAL_BRIDGE_ID) return t("fatalErrorName");
     if (sharesApexReadings(sphere) && id === "apex") return t(sphere === "money" ? "contentPointMoney" : "contentPointTalent");
     if (sphere === "spirituality" && id === "apex") return demoPointLabel(sphere, id, uiLocale);
