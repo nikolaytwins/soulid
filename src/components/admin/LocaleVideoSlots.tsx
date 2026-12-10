@@ -39,10 +39,27 @@ function postLocaleVideo(
     };
     xhr.upload.onload = () => onUploaded();
     xhr.onload = () => {
-      const body = xhr.response as { ok?: boolean; videoUrl?: string; locale?: string } | null;
+      if (xhr.status === 413) {
+        reject(new Error("too_large"));
+        return;
+      }
+      const body = xhr.response as {
+        ok?: boolean;
+        videoUrl?: string;
+        locale?: string;
+        error?: string;
+      } | null;
       const locale = body?.locale === "en" || body?.locale === "ar" || body?.locale === "ru" ? body.locale : null;
       if (xhr.status >= 200 && xhr.status < 300 && body?.ok && locale) {
         resolve({ ok: true, videoUrl: body.videoUrl ?? "", locale });
+        return;
+      }
+      if (body?.error === "too_large" || body?.error === "bad_type") {
+        reject(new Error(body.error));
+        return;
+      }
+      if (xhr.status === 401) {
+        reject(new Error("forbidden"));
         return;
       }
       reject(new Error("save_failed"));
@@ -161,8 +178,12 @@ export function LocaleVideoSlots({
         return next;
       });
       setNotice(remove ? t("videoRemoved") : t("videoUploaded"));
-    } catch {
-      setError(t("videoSaveFailed"));
+    } catch (err) {
+      const code = err instanceof Error ? err.message : "";
+      if (code === "too_large") setError(t("videoTooLarge"));
+      else if (code === "bad_type") setError(t("videoBadType"));
+      else if (code === "forbidden") setError(t("videoAuthFailed"));
+      else setError(t("videoSaveFailed"));
     } finally {
       setProgress(null);
     }

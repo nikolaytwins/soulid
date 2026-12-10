@@ -1,5 +1,6 @@
 import {
   ANCESTRAL_CONTENT_SPHERE,
+  ANCESTRAL_SHARED_POINT,
   BRIDGE_KIND,
   FATAL_BRIDGE_ID,
   FATAL_CONTENT_SPHERE,
@@ -22,5 +23,6 @@ export function hoverSlotForTip(tip: HoverSlotTip): { sphere: string; point: str
   if (tip.kind === "mission") return { sphere: "soulMission", point: HOVER_INTRO_POINT };
   const bridge = BRIDGES[tip.j];
   if (BRIDGE_KIND[bridge] === "fatal_error") return { sphere: FATAL_CONTENT_SPHERE, point: FATAL_BRIDGE_ID };
-  return { sphere: ANCESTRAL_CONTENT_SPHERE, point: bridge };
+  // All ancestral tips share one hover note / video slot (same as getHoverIntro).
+  return { sphere: ANCESTRAL_CONTENT_SPHERE, point: ANCESTRAL_SHARED_POINT };
 }
