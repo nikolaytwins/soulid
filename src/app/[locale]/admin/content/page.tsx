@@ -13,6 +13,7 @@ import {
   HOVER_INTRO_POINT,
   SPHERE_IDS,
   SPIRIT_LOWER_POINTS,
+  SPIRIT_LOWER_SHARED_POINT,
   isAncestralBridgeId,
   RELATIONSHIP_SPHERE,
   editedPointsFor,
@@ -71,7 +72,8 @@ function allPointsFor(sphere: (typeof CONTENT_SPHERES)[number]): readonly string
 }
 
 function visiblePoints(sphere: (typeof CONTENT_SPHERES)[number], group: ContentGroup | null): readonly string[] {
-  if (sphere === "spirituality") return group === "lower" ? SPIRIT_LOWER_POINTS : ["apex"];
+  // The five lower points share one set of texts, edited here once.
+  if (sphere === "spirituality") return group === "lower" ? [SPIRIT_LOWER_SHARED_POINT] : ["apex"];
   if (sphere === CHILD_MATRIX_SPHERE) {
     return group === "upbringing" ? [CHILD_UPBRINGING_POINT] : [...CHILD_TALENT_POINTS];
   }
@@ -198,7 +200,7 @@ export default async function AdminContent({
             : sphere === "spirituality" && point === "apex"
             ? demoPointLabel(sphere, point, uiLocale)
             : sphere === "spirituality" && point === "leftBase"
-              ? t("contentPointTriLeft")
+              ? t("contentSpiritLower")
               : sphere === "spirituality" && point === "rightBase"
                 ? t("contentPointTriRight")
                 : point === "leftBase" || point === "rightBase"
@@ -212,7 +214,7 @@ export default async function AdminContent({
     if (sphere === RELATIONSHIP_SPHERE) return t(id === "apex" ? "contentPointPartner" : "contentPointRelPrograms");
     if (sharesApexReadings(sphere) && id === "apex") return t(sphere === "money" ? "contentPointMoney" : "contentPointTalent");
     if (sphere === "spirituality" && id === "apex") return demoPointLabel(sphere, id, uiLocale);
-    if (sphere === "spirituality" && id === "leftBase") return t("contentPointTriLeft");
+    if (sphere === "spirituality" && id === "leftBase") return t("contentSpiritLower");
     if (sphere === "spirituality" && id === "rightBase") return t("contentPointTriRight");
     if (id === "leftBase" || id === "rightBase" || (sphere === "spirituality" && id === "apex")) {
       return demoPointLabel(sphere, id, uiLocale);

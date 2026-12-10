@@ -108,9 +108,12 @@ describe("calculateStar — book example 05.03.1992", () => {
         expect(readingPointFor(sphere, point)).toBe("apex");
       }
     }
-    for (const sphere of ["spirituality", "health"]) {
-      expect(readingPointFor(sphere, "innerLeft")).toBe("innerLeft");
-      expect(readingPointFor(sphere, "leftBase")).toBe("leftBase");
+    expect(readingPointFor("health", "innerLeft")).toBe("innerLeft");
+    expect(readingPointFor("health", "leftBase")).toBe("leftBase");
+    // Spirituality: apex = birth month; the five lower points share one set.
+    expect(readingPointFor("spirituality", "apex")).toBe("apex");
+    for (const point of ["leftBase", "rightBase", "innerLeft", "innerRight", "innerBottom"]) {
+      expect(readingPointFor("spirituality", point)).toBe("leftBase");
     }
     // Relationships: apex = ideal partner; the other five points share the relationship programs.
     expect(readingPointFor("relationships", "apex")).toBe("apex");

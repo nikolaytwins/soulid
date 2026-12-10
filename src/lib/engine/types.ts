@@ -214,6 +214,12 @@ export function sharesApexReadings(sphere: string): boolean {
 export const RELATIONSHIP_SPHERE = "relationships" as const satisfies SphereId;
 export const RELATIONSHIP_PROGRAM_POINT = "innerLeft" as const satisfies SpherePointId;
 
+/**
+ * Spirituality: the apex is the birth month (its own 22 texts); the five lower points share
+ * one set of 22 texts, stored under leftBase.
+ */
+export const SPIRIT_LOWER_SHARED_POINT = "leftBase" as const satisfies SpherePointId;
+
 /** Spheres whose base corners are read inside the sphere (they also keep their ancestral/fatal reading). */
 export function readsWholeTriangle(sphere: string): boolean {
   return sharesApexReadings(sphere) || sphere === RELATIONSHIP_SPHERE;
@@ -223,6 +229,7 @@ export function readsWholeTriangle(sphere: string): boolean {
 export function editedPointsFor(sphere: string): SpherePointId[] | null {
   if (sharesApexReadings(sphere)) return ["apex"];
   if (sphere === RELATIONSHIP_SPHERE) return ["apex", RELATIONSHIP_PROGRAM_POINT];
+  if (sphere === "spirituality") return ["apex", SPIRIT_LOWER_SHARED_POINT];
   return null;
 }
 
@@ -231,6 +238,7 @@ export function readingPointFor(sphere: string, point: string): string {
   const isSpherePoint = (SPHERE_POINT_IDS as readonly string[]).includes(point);
   if (sharesApexReadings(sphere) && isSpherePoint) return "apex";
   if (sphere === RELATIONSHIP_SPHERE && isSpherePoint && point !== "apex") return RELATIONSHIP_PROGRAM_POINT;
+  if (sphere === "spirituality" && isSpherePoint && point !== "apex") return SPIRIT_LOWER_SHARED_POINT;
   return point;
 }
 
