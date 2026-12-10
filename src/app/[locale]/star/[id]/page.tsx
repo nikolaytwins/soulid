@@ -82,7 +82,9 @@ export default async function StarPage({
     triangleRight: t("triangleRight"),
     mainTalent: t("mainTalent"),
     moneyPotential: t("moneyPotential"),
-    talent: t("talent")
+    talent: t("talent"),
+    idealPartner: t("idealPartner"),
+    relationshipPrograms: t("relationshipPrograms")
   };
   const unlockedSet = new Set(model.unlocked);
   const readings = {} as Record<SphereId, ArcReading[]>;

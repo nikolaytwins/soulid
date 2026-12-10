@@ -9,7 +9,7 @@ import {
   BRIDGE_KIND,
   isAncestralBridgeId,
   isFatalBridgeId,
-  sharesApexReadings,
+  readsWholeTriangle,
   sphereSlotKind,
   ZONE_TO_SPHERE
 } from "@/lib/engine";
@@ -305,8 +305,8 @@ export function V3StarExperience({
   }
 
   function onTrianglePoint(j: number) {
-    // Spirituality and the talent sphere read their base corners in place, not as ancestral programs.
-    if (active === "spirituality" || sharesApexReadings(active)) {
+    // These spheres read their base corners in place, not as ancestral programs or the fatal error.
+    if (active === "spirituality" || readsWholeTriangle(active)) {
       const tri = model.star.spheres[active as SphereId];
       const bridge = BRIDGES[j];
       if (tri.leftBase.id === bridge) {

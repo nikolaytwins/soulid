@@ -206,9 +206,31 @@ export function sharesApexReadings(sphere: string): boolean {
   return (SHARED_APEX_SPHERES as readonly string[]).includes(sphere);
 }
 
+/**
+ * Relationships: the apex is the ideal partner (its own 22 texts); the other five points
+ * (both base corners and the three inner points) are relationship programs and share one
+ * set of 22 texts, stored under innerLeft.
+ */
+export const RELATIONSHIP_SPHERE = "relationships" as const satisfies SphereId;
+export const RELATIONSHIP_PROGRAM_POINT = "innerLeft" as const satisfies SpherePointId;
+
+/** Spheres whose base corners are read inside the sphere (they also keep their ancestral/fatal reading). */
+export function readsWholeTriangle(sphere: string): boolean {
+  return sharesApexReadings(sphere) || sphere === RELATIONSHIP_SPHERE;
+}
+
+/** The stored points the admin edits for a sphere with shared readings; null = the usual set. */
+export function editedPointsFor(sphere: string): SpherePointId[] | null {
+  if (sharesApexReadings(sphere)) return ["apex"];
+  if (sphere === RELATIONSHIP_SPHERE) return ["apex", RELATIONSHIP_PROGRAM_POINT];
+  return null;
+}
+
 /** The stored point whose texts a sphere point reads. */
 export function readingPointFor(sphere: string, point: string): string {
-  if (sharesApexReadings(sphere) && (SPHERE_POINT_IDS as readonly string[]).includes(point)) return "apex";
+  const isSpherePoint = (SPHERE_POINT_IDS as readonly string[]).includes(point);
+  if (sharesApexReadings(sphere) && isSpherePoint) return "apex";
+  if (sphere === RELATIONSHIP_SPHERE && isSpherePoint && point !== "apex") return RELATIONSHIP_PROGRAM_POINT;
   return point;
 }
 

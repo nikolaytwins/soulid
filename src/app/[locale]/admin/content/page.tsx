@@ -14,6 +14,8 @@ import {
   SPHERE_IDS,
   SPIRIT_LOWER_POINTS,
   isAncestralBridgeId,
+  RELATIONSHIP_SPHERE,
+  editedPointsFor,
   sharesApexReadings,
   sphereContentPoints,
 } from "@/lib/engine";
@@ -62,8 +64,9 @@ function allPointsFor(sphere: (typeof CONTENT_SPHERES)[number]): readonly string
   if (sphere === ANCESTRAL_CONTENT_SPHERE) return [ANCESTRAL_SHARED_POINT];
   if (sphere === FATAL_CONTENT_SPHERE) return [FATAL_BRIDGE_ID];
   if (sphere === CHILD_MATRIX_SPHERE) return [...CHILD_TALENT_POINTS, CHILD_UPBRINGING_POINT];
-  // Every point of these spheres reads the apex texts, so one set is edited here.
-  if (sharesApexReadings(sphere)) return ["apex"];
+  // Spheres with shared readings: only the stored sets are edited here.
+  const edited = editedPointsFor(sphere);
+  if (edited) return edited;
   return sphereContentPoints(sphere);
 }
 
@@ -188,6 +191,8 @@ export default async function AdminContent({
         ? t("contentPointAncestral")
         : sphere === FATAL_CONTENT_SPHERE || point === FATAL_BRIDGE_ID
           ? t("fatalErrorName")
+          : sphere === RELATIONSHIP_SPHERE
+            ? t(point === "apex" ? "contentPointPartner" : "contentPointRelPrograms")
           : sharesApexReadings(sphere) && point === "apex"
             ? t(sphere === "money" ? "contentPointMoney" : "contentPointTalent")
             : sphere === "spirituality" && point === "apex"
@@ -204,6 +209,7 @@ export default async function AdminContent({
     if (id === CHILD_UPBRINGING_POINT) return t("contentUpbringing");
     if (isAncestralBridgeId(id)) return t("contentPointAncestral");
     if (id === FATAL_BRIDGE_ID) return t("fatalErrorName");
+    if (sphere === RELATIONSHIP_SPHERE) return t(id === "apex" ? "contentPointPartner" : "contentPointRelPrograms");
     if (sharesApexReadings(sphere) && id === "apex") return t(sphere === "money" ? "contentPointMoney" : "contentPointTalent");
     if (sphere === "spirituality" && id === "apex") return demoPointLabel(sphere, id, uiLocale);
     if (sphere === "spirituality" && id === "leftBase") return t("contentPointTriLeft");
@@ -252,6 +258,9 @@ export default async function AdminContent({
         ) : null}
         {sharesApexReadings(sphere) ? (
           <p className="mt-2 max-w-2xl text-sm text-muted">{t(sphere === "money" ? "contentLeadMoney" : "contentLeadTalent")}</p>
+        ) : null}
+        {sphere === RELATIONSHIP_SPHERE ? (
+          <p className="mt-2 max-w-2xl text-sm text-muted">{t("contentLeadRelationships")}</p>
         ) : null}
         {sphere === "spirituality" ? (
           <p className="mt-2 max-w-2xl text-sm text-muted">{t("contentLeadSpirit")}</p>

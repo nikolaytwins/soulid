@@ -9,7 +9,7 @@ import {
   calculateStarFromIso,
   parseProfileFormat,
   SPHERE_IDS,
-  sharesApexReadings,
+  readsWholeTriangle,
   sphereSlotKind,
   type AncestralBridgeId,
   type ProfileFormat,
@@ -339,19 +339,26 @@ export async function loadSphereArcs(
     mainTalent?: string;
     moneyPotential?: string;
     talent?: string;
+    idealPartner?: string;
+    relationshipPrograms?: string;
   },
   fullyUnlocked: ReadonlySet<string>
 ): Promise<ArcReading[]> {
   const t = star.spheres[sphere];
-  if (sharesApexReadings(sphere)) {
+  if (readsWholeTriangle(sphere)) {
     // Personality: the apex is the main talent, the other five points are talents.
     // Money: all six points are the money potential.
+    // Relationships: the apex is the ideal partner, the other five points are relationship programs.
     // The base corners are ancestral programs too, but that reading lives in its own section.
     const sharedPoints = ["apex", "leftBase", "rightBase", "innerLeft", "innerRight", "innerBottom"] as const;
     const out: ArcReading[] = [];
     for (const point of sharedPoints) {
       const role =
-        sphere === "money"
+        sphere === "relationships"
+          ? point === "apex"
+            ? (labels.idealPartner ?? labels.apex)
+            : (labels.relationshipPrograms ?? labels.inner)
+          : sphere === "money"
           ? (labels.moneyPotential ?? labels.apex)
           : point === "apex"
             ? (labels.mainTalent ?? labels.apex)

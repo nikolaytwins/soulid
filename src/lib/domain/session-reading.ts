@@ -69,6 +69,8 @@ export async function loadSessionReading(params: {
     mainTalent?: string;
     moneyPotential?: string;
     talent?: string;
+    idealPartner?: string;
+    relationshipPrograms?: string;
     soul: string;
   };
 }): Promise<SessionReadingModel | null> {

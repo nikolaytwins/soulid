@@ -44,6 +44,8 @@ export default async function AdminSessionViewPage({
       mainTalent: tPoints("mainTalent"),
       moneyPotential: tPoints("moneyPotential"),
       talent: tPoints("talent"),
+      idealPartner: tPoints("idealPartner"),
+      relationshipPrograms: tPoints("relationshipPrograms"),
       soul: tPoints("soul")
     }
   });
