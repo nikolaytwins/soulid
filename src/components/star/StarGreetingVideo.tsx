@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { LocaleVideoSlots } from "@/components/admin/LocaleVideoSlots";
+import { CoverVideo } from "@/components/media/CoverVideo";
 import { GREETING_VIDEO_POINT, GREETING_VIDEO_SPHERE } from "@/lib/engine";
 import { V3_FONT_DISPLAY, V3_INK, V3_MUTED } from "@/lib/v3";
 
@@ -40,16 +41,8 @@ export function StarGreetingVideo({
           {t("starPage.greetingTitle")}
         </span>
       ) : null}
-      {url ? (
-        <video
-          src={url}
-          controls
-          playsInline
-          preload="metadata"
-          className="w-full bg-black"
-          style={{ maxHeight: "min(52vh, 360px)" }}
-        />
-      ) : showFallback ? (
+      {url ? <CoverVideo src={url} maxHeight="min(52vh, 380px)" /> : null}
+      {showFallback ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={fallbackSrc} alt="" className="mx-auto block w-full max-w-[280px]" />
       ) : null}

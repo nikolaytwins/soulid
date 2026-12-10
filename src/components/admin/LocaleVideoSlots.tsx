@@ -3,6 +3,7 @@
 import { useEffect, useState, useTransition, type DragEvent } from "react";
 import { useTranslations } from "next-intl";
 import { loadLocaleVideosAction } from "@/app/[locale]/admin/actions";
+import { CoverVideo } from "@/components/media/CoverVideo";
 import { V3_GOLD, V3_MUTED, V3_RED } from "@/lib/v3";
 
 const LANGS = [
@@ -236,13 +237,7 @@ export function LocaleVideoSlots({
             </label>
             {url && !current ? (
               <div className="flex flex-col gap-1">
-                <video
-                  src={url}
-                  controls
-                  playsInline
-                  preload="metadata"
-                  className={`w-full bg-black ${compact ? "max-h-28" : "max-h-36"}`}
-                />
+                <CoverVideo src={url} maxHeight={compact ? "7rem" : "9rem"} />
                 <div className="flex items-center justify-between gap-2 text-[11px]" style={{ color: V3_MUTED }}>
                   <span>{t("videoUploaded")}</span>
                   <button

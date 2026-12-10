@@ -15,6 +15,7 @@ import {
 } from "@/lib/engine";
 import { V2StarSvg, type HoverTip } from "./StarSvg";
 import { StarHoverPopup } from "./StarHoverPopup";
+import { CoverVideo } from "@/components/media/CoverVideo";
 import { hoverSlotForTip } from "@/lib/domain/hover-slot";
 import { V2LockIcon, V2MiniStar, V2TriangleSvg } from "./TriangleSvg";
 import { SphereArt } from "./SphereArt";
@@ -877,7 +878,7 @@ export function V3StarExperience({
           }}
           onTipClick={(tip) => {
             setHoverTip(tip);
-            if (isAdmin || !hoverOk) setPinnedTip(tip);
+            setPinnedTip(tip);
             if (!hoverOk) {
               requestAnimationFrame(() => {
                 document.getElementById("star-side-card")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -1800,7 +1801,7 @@ function AncestralPanel({
             </span>
           ) : null}
           {intro.type === "plain" && intro.videoUrl ? (
-            <video src={intro.videoUrl} controls playsInline preload="metadata" className="w-full max-h-48 bg-black" />
+            <CoverVideo src={intro.videoUrl} maxHeight="12rem" />
           ) : null}
         </div>
       ) : null}
@@ -1856,7 +1857,7 @@ function FatalPanel({
             </span>
           ) : null}
           {intro.type === "plain" && intro.videoUrl ? (
-            <video src={intro.videoUrl} controls playsInline preload="metadata" className="w-full max-h-48 bg-black" />
+            <CoverVideo src={intro.videoUrl} maxHeight="12rem" />
           ) : null}
         </div>
       ) : null}

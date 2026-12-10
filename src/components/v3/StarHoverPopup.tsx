@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import { saveHoverIntroAction } from "@/app/[locale]/admin/actions";
 import { LocaleVideoSlots } from "@/components/admin/LocaleVideoSlots";
+import { CoverVideo } from "@/components/media/CoverVideo";
 import { V3_FONT_DISPLAY, V3_INK, V3_MUTED, V3_RED } from "@/lib/v3";
 
 export function StarHoverPopup({
@@ -233,14 +234,7 @@ export function StarHoverPopup({
               </span>
             ) : null}
             {videoShown ? (
-              <video
-                src={videoShown}
-                controls
-                playsInline
-                preload="metadata"
-                className="w-full max-h-48 bg-black"
-                onClick={(e) => e.stopPropagation()}
-              />
+              <CoverVideo src={videoShown} maxHeight="12rem" onClick={(e) => e.stopPropagation()} />
             ) : null}
             {status ? (
               <span className="text-xs" style={{ color: V3_MUTED }}>
