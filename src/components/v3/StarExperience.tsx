@@ -1801,7 +1801,7 @@ function AncestralPanel({
             </span>
           ) : null}
           {intro.type === "plain" && intro.videoUrl ? (
-            <CoverVideo src={intro.videoUrl} maxHeight="12rem" />
+            <CoverVideo key={intro.videoUrl} src={intro.videoUrl} maxHeight="min(42vh, 280px)" />
           ) : null}
         </div>
       ) : null}
@@ -1857,7 +1857,7 @@ function FatalPanel({
             </span>
           ) : null}
           {intro.type === "plain" && intro.videoUrl ? (
-            <CoverVideo src={intro.videoUrl} maxHeight="12rem" />
+            <CoverVideo key={intro.videoUrl} src={intro.videoUrl} maxHeight="min(42vh, 280px)" />
           ) : null}
         </div>
       ) : null}

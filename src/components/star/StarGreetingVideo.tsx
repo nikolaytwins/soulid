@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { LocaleVideoSlots } from "@/components/admin/LocaleVideoSlots";
 import { CoverVideo } from "@/components/media/CoverVideo";
@@ -10,8 +10,15 @@ import { V3_FONT_DISPLAY, V3_INK, V3_MUTED } from "@/lib/v3";
 type Urls = { ru: string; en: string; ar: string };
 
 function urlForLocale(urls: Urls, locale: string) {
-  if (locale === "en" || locale === "ar") return urls[locale];
+  if (locale === "en") return urls.en;
+  if (locale === "ar") return urls.ar;
   return urls.ru;
+}
+
+function localeLabel(locale: string) {
+  if (locale === "en") return "EN";
+  if (locale === "ar") return "AR";
+  return "RU";
 }
 
 export function StarGreetingVideo({
@@ -27,6 +34,11 @@ export function StarGreetingVideo({
 }) {
   const t = useTranslations();
   const [all, setAll] = useState<Urls>(urls);
+
+  useEffect(() => {
+    setAll(urls);
+  }, [urls.ru, urls.en, urls.ar]);
+
   const url = urlForLocale(all, locale);
   const showFallback = Boolean(fallbackSrc) && !url;
   if (!admin && !url && !fallbackSrc) return null;
@@ -41,7 +53,16 @@ export function StarGreetingVideo({
           {t("starPage.greetingTitle")}
         </span>
       ) : null}
-      {url ? <CoverVideo src={url} maxHeight="min(52vh, 380px)" /> : null}
+      {url ? (
+        <div className="flex w-full flex-col items-center gap-1.5">
+          {admin ? (
+            <span className="text-[11px] uppercase tracking-[0.14em]" style={{ color: V3_MUTED }}>
+              {localeLabel(locale)}
+            </span>
+          ) : null}
+          <CoverVideo key={`greeting-${locale}-${url}`} src={url} maxHeight="min(52vh, 380px)" />
+        </div>
+      ) : null}
       {showFallback ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={fallbackSrc} alt="" className="mx-auto block w-full max-w-[280px]" />

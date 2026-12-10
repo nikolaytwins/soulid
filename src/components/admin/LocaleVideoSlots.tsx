@@ -28,7 +28,7 @@ function postLocaleVideo(
   data: FormData,
   onProgress: (percent: number) => void,
   onUploaded: () => void
-): Promise<{ ok: boolean; videoUrl: string }> {
+): Promise<{ ok: boolean; videoUrl: string; locale: Lang }> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open("POST", "/api/admin/locale-video");
@@ -39,9 +39,10 @@ function postLocaleVideo(
     };
     xhr.upload.onload = () => onUploaded();
     xhr.onload = () => {
-      const body = xhr.response as { ok?: boolean; videoUrl?: string } | null;
-      if (xhr.status >= 200 && xhr.status < 300 && body?.ok) {
-        resolve({ ok: true, videoUrl: body.videoUrl ?? "" });
+      const body = xhr.response as { ok?: boolean; videoUrl?: string; locale?: string } | null;
+      const locale = body?.locale === "en" || body?.locale === "ar" || body?.locale === "ru" ? body.locale : null;
+      if (xhr.status >= 200 && xhr.status < 300 && body?.ok && locale) {
+        resolve({ ok: true, videoUrl: body.videoUrl ?? "", locale });
         return;
       }
       reject(new Error("save_failed"));
@@ -109,6 +110,11 @@ export function LocaleVideoSlots({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- load once per slot
   }, [sphere, point]);
 
+  useEffect(() => {
+    if (!initialUrls) return;
+    setUrls(initialUrls);
+  }, [initialUrls?.ru, initialUrls?.en, initialUrls?.ar]);
+
   async function upload(locale: Lang, file: File | null, remove = false) {
     if (progress) return;
     if (file && !isVideoFile(file)) {
@@ -145,12 +151,12 @@ export function LocaleVideoSlots({
           );
         }
       );
-      if (!res.ok) {
+      if (!res.ok || res.locale !== locale) {
         setError(t("videoSaveFailed"));
         return;
       }
       setUrls((prev) => {
-        const next = { ...prev, [locale]: res.videoUrl };
+        const next = { ...prev, [res.locale]: res.videoUrl };
         onChange?.(next);
         return next;
       });
@@ -192,6 +198,7 @@ export function LocaleVideoSlots({
         return (
           <div key={lang.id} className="flex flex-col gap-1.5">
             <label
+              htmlFor={`locale-video-${sphere}-${point}-${lang.id}`}
               onDragEnter={(e) => {
                 e.preventDefault();
                 if (!busy) setOver(lang.id);
@@ -223,6 +230,7 @@ export function LocaleVideoSlots({
                 <span className="text-[11px]">{t("videoDropHint")}</span>
               )}
               <input
+                id={`locale-video-${sphere}-${point}-${lang.id}`}
                 type="file"
                 accept={ACCEPT}
                 form=""
@@ -237,9 +245,11 @@ export function LocaleVideoSlots({
             </label>
             {url && !current ? (
               <div className="flex flex-col gap-1">
-                <CoverVideo src={url} maxHeight={compact ? "7rem" : "9rem"} />
+                <CoverVideo key={`${lang.id}-${url}`} src={url} maxHeight={compact ? "7rem" : "9rem"} />
                 <div className="flex items-center justify-between gap-2 text-[11px]" style={{ color: V3_MUTED }}>
-                  <span>{t("videoUploaded")}</span>
+                  <span>
+                    {t("videoUploaded")} · {lang.id.toUpperCase()}
+                  </span>
                   <button
                     type="button"
                     onClick={() => void upload(lang.id, null, true)}

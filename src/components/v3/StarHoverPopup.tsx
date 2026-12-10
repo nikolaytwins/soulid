@@ -234,7 +234,12 @@ export function StarHoverPopup({
               </span>
             ) : null}
             {videoShown ? (
-              <CoverVideo src={videoShown} maxHeight="12rem" onClick={(e) => e.stopPropagation()} />
+              <CoverVideo
+                key={`hover-${slot.sphere}-${slot.point}-${videoShown}`}
+                src={videoShown}
+                maxHeight="min(42vh, 280px)"
+                onClick={(e) => e.stopPropagation()}
+              />
             ) : null}
             {status ? (
               <span className="text-xs" style={{ color: V3_MUTED }}>
