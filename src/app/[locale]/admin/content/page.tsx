@@ -196,7 +196,7 @@ export default async function AdminContent({
           : sphere === RELATIONSHIP_SPHERE
             ? t(point === "apex" ? "contentPointPartner" : "contentPointRelPrograms")
           : sharesApexReadings(sphere) && point === "apex"
-            ? t(sphere === "money" ? "contentPointMoney" : "contentPointTalent")
+            ? t(sphere === "money" ? "contentPointMoney" : sphere === "health" ? "contentPointHealth" : "contentPointTalent")
             : sphere === "spirituality" && point === "apex"
             ? demoPointLabel(sphere, point, uiLocale)
             : sphere === "spirituality" && point === "leftBase"
@@ -212,7 +212,7 @@ export default async function AdminContent({
     if (isAncestralBridgeId(id)) return t("contentPointAncestral");
     if (id === FATAL_BRIDGE_ID) return t("fatalErrorName");
     if (sphere === RELATIONSHIP_SPHERE) return t(id === "apex" ? "contentPointPartner" : "contentPointRelPrograms");
-    if (sharesApexReadings(sphere) && id === "apex") return t(sphere === "money" ? "contentPointMoney" : "contentPointTalent");
+    if (sharesApexReadings(sphere) && id === "apex") return t(sphere === "money" ? "contentPointMoney" : sphere === "health" ? "contentPointHealth" : "contentPointTalent");
     if (sphere === "spirituality" && id === "apex") return demoPointLabel(sphere, id, uiLocale);
     if (sphere === "spirituality" && id === "leftBase") return t("contentSpiritLower");
     if (sphere === "spirituality" && id === "rightBase") return t("contentPointTriRight");
@@ -259,7 +259,7 @@ export default async function AdminContent({
           <p className="mt-2 max-w-2xl text-sm text-muted">{t("contentLeadAncestral")}</p>
         ) : null}
         {sharesApexReadings(sphere) ? (
-          <p className="mt-2 max-w-2xl text-sm text-muted">{t(sphere === "money" ? "contentLeadMoney" : "contentLeadTalent")}</p>
+          <p className="mt-2 max-w-2xl text-sm text-muted">{t(sphere === "money" ? "contentLeadMoney" : sphere === "health" ? "contentLeadHealth" : "contentLeadTalent")}</p>
         ) : null}
         {sphere === RELATIONSHIP_SPHERE ? (
           <p className="mt-2 max-w-2xl text-sm text-muted">{t("contentLeadRelationships")}</p>

@@ -338,6 +338,7 @@ export async function loadSphereArcs(
     triangleRight: string;
     mainTalent?: string;
     moneyPotential?: string;
+    healthReading?: string;
     talent?: string;
     idealPartner?: string;
     relationshipPrograms?: string;
@@ -348,6 +349,7 @@ export async function loadSphereArcs(
   if (readsWholeTriangle(sphere)) {
     // Personality: the apex is the main talent, the other five points are talents.
     // Money: all six points are the money potential.
+    // Health: all six points share one health reading.
     // Relationships: the apex is the ideal partner, the other five points are relationship programs.
     // The base corners are ancestral programs too, but that reading lives in its own section.
     const sharedPoints = ["apex", "leftBase", "rightBase", "innerLeft", "innerRight", "innerBottom"] as const;
@@ -360,6 +362,8 @@ export async function loadSphereArcs(
             : (labels.relationshipPrograms ?? labels.inner)
           : sphere === "money"
           ? (labels.moneyPotential ?? labels.apex)
+          : sphere === "health"
+          ? (labels.healthReading ?? labels.apex)
           : point === "apex"
             ? (labels.mainTalent ?? labels.apex)
             : (labels.talent ?? labels.inner);

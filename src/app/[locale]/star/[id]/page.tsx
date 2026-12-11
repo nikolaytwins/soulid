@@ -82,6 +82,7 @@ export default async function StarPage({
     triangleRight: t("triangleRight"),
     mainTalent: t("mainTalent"),
     moneyPotential: t("moneyPotential"),
+    healthReading: t("healthReading"),
     talent: t("talent"),
     idealPartner: t("idealPartner"),
     relationshipPrograms: t("relationshipPrograms")

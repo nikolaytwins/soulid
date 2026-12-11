@@ -197,10 +197,10 @@ export const SPIRIT_LOWER_POINTS = [
 export const TALENT_SPHERE = "personality" as const satisfies SphereId;
 
 /**
- * Spheres whose six points all read the apex texts: personality (talents) and
- * money (money potential). Their base corners keep ancestral readings in that section.
+ * Spheres whose six points all read the apex texts: personality (talents),
+ * money (money potential) and health (one reading for the whole triangle). Their base corners keep ancestral readings in that section.
  */
-export const SHARED_APEX_SPHERES = [TALENT_SPHERE, "money"] as const satisfies readonly SphereId[];
+export const SHARED_APEX_SPHERES = [TALENT_SPHERE, "money", "health"] as const satisfies readonly SphereId[];
 
 export function sharesApexReadings(sphere: string): boolean {
   return (SHARED_APEX_SPHERES as readonly string[]).includes(sphere);
