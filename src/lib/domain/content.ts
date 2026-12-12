@@ -256,7 +256,7 @@ function pendingReading(locale: string): ContentBlock {
   return { type: "plain", title: "", paragraphs: [PENDING_TEXT[locale] ?? PENDING_TEXT.ru], isDemo: true };
 }
 
-function isUsableReading(row: { isDemo: boolean; origin: string; body: string } | null): boolean {
+export function isUsableReading(row: { isDemo: boolean; origin: string; body: string } | null): boolean {
   if (!row) return false;
   if (row.isDemo || row.origin === "demo") return false;
   const body = row.body.trim();

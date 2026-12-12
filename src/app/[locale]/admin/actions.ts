@@ -472,3 +472,17 @@ export async function adminGrantSphereAction(form: FormData) {
   });
   revalidateEntitlementSurfaces(profile.id, profile.userId);
 }
+
+export async function translatePendingAction(skipIds: string[]): Promise<{
+  ok: boolean;
+  translated: number;
+  failedIds: string[];
+  remaining: number;
+}> {
+  const admin = await requireAdmin();
+  if (!admin) return { ok: false, translated: 0, failedIds: [], remaining: 0 };
+  const { translatePendingBatch } = await import("@/lib/domain/sync-translations");
+  const result = await translatePendingBatch(2, Array.isArray(skipIds) ? skipIds.map(String) : []);
+  if (result.translated) revalidateCatalog();
+  return { ok: true, translated: result.translated, failedIds: result.failedIds, remaining: result.remaining };
+}

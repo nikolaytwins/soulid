@@ -33,6 +33,7 @@ import {
 } from "@/lib/domain/content";
 import { demoPointLabel } from "@/lib/domain/demo-content";
 import { InterpretationForm } from "./interpretation-form";
+import { TranslateAllButton } from "./translate-all";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -255,6 +256,16 @@ export default async function AdminContent({
       <div>
         <h1 className="font-[Forum,serif] text-3xl font-normal tracking-[0.02em]">{t("content")}</h1>
         <p className="mt-2 max-w-2xl text-sm text-muted">{t("contentLead", { arcana })}</p>
+        <TranslateAllButton
+          labels={{
+            button: t("contentTranslateAll"),
+            hint: t("contentTranslateHint"),
+            running: t.raw("contentTranslateRunning") as string,
+            done: t.raw("contentTranslateDone") as string,
+            failed: t.raw("contentTranslateFailed") as string,
+            stopped: t.raw("contentTranslateStopped") as string
+          }}
+        />
         {sphere === ANCESTRAL_CONTENT_SPHERE ? (
           <p className="mt-2 max-w-2xl text-sm text-muted">{t("contentLeadAncestral")}</p>
         ) : null}
